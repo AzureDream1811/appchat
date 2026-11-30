@@ -53,7 +53,7 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 | Nhóm chat | Tạo nhóm, tham gia nhóm bằng tên hoặc liên kết mời, xem thành viên và rời nhóm. |
 | Tệp đính kèm | Gửi nhiều ảnh, video hoặc loại tệp khác trong giới hạn dung lượng; xem ảnh/video và tải tệp xuống. |
 | Thông báo | Báo kết quả các thao tác như đăng nhập, gửi tệp và tạo/tham gia nhóm. |
-| Hồ sơ | Xem tên người dùng và số lượng cuộc trò chuyện/nhóm; đăng xuất từ cửa sổ hồ sơ. |
+| Hồ sơ | Xem và chỉnh sửa tên hiển thị, giới thiệu, ảnh đại diện và ảnh bìa; xem số lượng cuộc trò chuyện/nhóm và đăng xuất. |
 
 Đăng nhập và trò chuyện cần máy chủ bên ngoài; tệp được tải thẳng lên Cloudinary. Nếu các dịch vụ này chưa được cấu hình hoặc không hoạt động, những chức năng liên quan sẽ không dùng được.
 
@@ -61,7 +61,6 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 
 - Mục **Công việc** hiện chỉ thông báo rằng tính năng đang được phát triển.
 - Các nút gọi thoại và gọi video hiện chỉ hiển thị trên giao diện, chưa thực hiện cuộc gọi.
-- Trong cửa sổ hồ sơ hiện chưa có chức năng chỉnh sửa thông tin.
 
 ### Quy trình sử dụng chi tiết
 
