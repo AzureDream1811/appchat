@@ -135,7 +135,7 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 - `emoji-picker-react` để chọn emoji
 - `simple-customize-markdown-converter` để định dạng tin nhắn
 - `locale-time-diff` để hiển thị thời gian tương đối
-- `sonnet` để hiển thị thông báo
+- `sonner` để hiển thị thông báo
 - WebSocket cho tin nhắn thời gian thực
 - Cloudinary để tải ảnh đại diện và tệp đính kèm
 - ESLint để kiểm tra mã nguồn
