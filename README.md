@@ -414,32 +414,37 @@ Backend phải xác thực người dùng và kiểm tra quyền với từng y�
 
 ```text
 src/
-├── api/
+├── assets/
 ├── components/
-│   ├── auth/
-│   ├── chat/
-│   ├── rooms/
-│   ├── profile/
+│   ├── home/
 │   └── ui/
+├── constants/
+├── data/
 ├── hooks/
 ├── pages/
+│   ├── auth/
+│   ├── chat/
+│   ├── common/
+│   └── error/
 ├── routes/
 ├── services/
-├── state/
+├── store/
+│   ├── middleware/
+│   └── slices/
 ├── types/
 └── utils/
 ```
 
 ## Biến môi trường
 
-Tạo tệp `.env` ở thư mục gốc của dự án:
+Tạo tệp `.env` ở thư mục gốc của dự án để cấu hình Cloudinary:
 
 ```env
-VITE_API_URL=http://localhost:4000
-VITE_WEBSOCKET_URL=ws://localhost:4000
 VITE_CLOUDINARY_CLOUD_NAME=your_cloud_name
 VITE_CLOUDINARY_UPLOAD_PRESET=appchat_unsigned
 ```
+
+Hiện tại ứng dụng chỉ đọc hai biến Cloudinary này từ `.env`. Địa chỉ máy chủ WebSocket được cấu hình trực tiếp trong `src/services/socket.ts`; `VITE_API_URL` và `VITE_WEBSOCKET_URL` hiện chưa được sử dụng.
 
 Chỉ đặt các giá trị công khai trong tệp này. Không đưa API secret hoặc Cloudinary API secret vào biến môi trường của phần giao diện.
 
@@ -459,7 +464,7 @@ npm install
 npm run dev
 ```
 
-Đảm bảo backend đang chạy và có thể truy cập tại các địa chỉ đã cấu hình ở trên.
+Đảm bảo backend WebSocket đang chạy và có thể truy cập tại địa chỉ được cấu hình trong `src/services/socket.ts`.
 
 ### Các lệnh thường dùng
 
