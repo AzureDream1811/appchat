@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckSquare } from "lucide-react";
 import { toast } from "sonner";
 import Header from "../common/Header";
 import SideBar from "./SideBar";
@@ -219,25 +218,6 @@ export default function ChatInterface() {
           onStartDirectChat={handleStartDirectFromContacts}
           onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         />
-      ) : activeTab === "todos" ? (
-        <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-6 text-center transition-colors">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100/70 dark:bg-blue-500/15 text-[#0068ff] dark:text-blue-400">
-            <CheckSquare className="h-8 w-8" />
-          </div>
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-            Quản lý Công việc
-          </h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
-            Tính năng giao việc và nhắc hẹn trong nhóm đang được phát triển.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveTab("messages")}
-            className="mt-5 rounded-xl bg-[#0068ff] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
-          >
-            Quay lại Tin nhắn
-          </button>
-        </div>
       ) : (
         <>
           <SideBar

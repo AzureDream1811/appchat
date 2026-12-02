@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { MessageSquare, Users, CheckSquare, Settings, LogOut, Sun, Moon } from "lucide-react";
+import { MessageSquare, Users, Settings, LogOut, Sun, Moon } from "lucide-react";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { clearSession } from "../../store/slices/authSlice";
@@ -100,19 +100,6 @@ export default function SidebarNav({
             title="Danh bạ"
           >
             <Users className="w-6 h-6" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange?.("todos")}
-            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
-              activeTab === "todos"
-                ? "bg-white/25 shadow-inner font-bold"
-                : "hover:bg-white/10 text-white/80 hover:text-white"
-            }`}
-            title="Công việc"
-          >
-            <CheckSquare className="w-6 h-6" />
           </button>
         </nav>
       </div>
