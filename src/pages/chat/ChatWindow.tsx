@@ -6,13 +6,19 @@ import {
   useEffect,
   useLayoutEffect,
 } from "react";
-import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff, Type } from "lucide-react";
+import { Phone, Video, Info, Smile, Sticker, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff, Type } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
+import StickerPickerPopover from "./StickerPickerPopover";
 import ChatToolBar from "./ChatToolBar";
 import ImageLightboxModal from "./ImageLightboxModal";
 import MarkdownMessage from "./MarkdownMessage";
+import {
+  formatStickerMessage,
+  parseStickerMessage,
+  type StickerItem,
+} from "../../constants/Stickers";
 import { formatChatTime } from "../../utils/chatMessage";
 import { downloadMediaAsset, getCloudinaryAsset, type MediaAsset } from "../../utils/mediaAsset";
 import { useUpload } from "../../hooks/useUpload";
@@ -45,6 +51,18 @@ function MessageContent({
   isMe: boolean;
   onOpenImage?: (url: string) => void;
 }) {
+  const sticker = parseStickerMessage(content);
+  if (sticker) {
+    return (
+      <img
+        src={sticker.url}
+        alt={sticker.label}
+        title={sticker.label}
+        className="w-28 h-28 object-contain select-none"
+      />
+    );
+  }
+
   const asset = getCloudinaryAsset(content);
   if (!asset) return <MarkdownMessage content={content} isMe={isMe} />;
 
@@ -117,6 +135,7 @@ export default function ChatWindow({
 }: ChatWindowProps) {
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const [isStickerOpen, setIsStickerOpen] = useState(false);
   const [isToolbarOpen, setIsToolbarOpen] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -256,6 +275,11 @@ export default function ChatWindow({
   function handleSelectEmoji(emoji: string) {
     setInputText((prev) => prev + emoji);
     inputRef.current?.focus();
+  }
+
+  function handleSelectSticker(sticker: StickerItem) {
+    void sendContent(formatStickerMessage(sticker.id));
+    setIsStickerOpen(false);
   }
 
   const inviteLink =
@@ -650,11 +674,19 @@ export default function ChatWindow({
           </div>
         )}
         {messages.map((msg) => {
+          const isSticker = Boolean(parseStickerMessage(msg.content));
+
           if (msg.isMe) {
             return (
               <div key={msg.id} className="flex justify-end items-end gap-2">
                 <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
-                <div className="max-w-[70%] md:max-w-[60%] bg-[#0068ff] text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs break-words text-base leading-relaxed">
+                <div
+                  className={
+                    isSticker
+                      ? "p-1"
+                      : "max-w-[70%] md:max-w-[60%] bg-[#0068ff] text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs break-words text-base leading-relaxed"
+                  }
+                >
                   <MessageContent
                     content={msg.content}
                     isMe={true}
@@ -685,7 +717,13 @@ export default function ChatWindow({
                   </p>
                 )}
                 <div className="flex items-end gap-2">
-                  <div className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-4 py-2.5 rounded-2xl rounded-bl-xs border border-slate-100 dark:border-slate-700 shadow-2xs break-words text-base leading-relaxed">
+                  <div
+                    className={
+                      isSticker
+                        ? "p-1"
+                        : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-4 py-2.5 rounded-2xl rounded-bl-xs border border-slate-100 dark:border-slate-700 shadow-2xs break-words text-base leading-relaxed"
+                    }
+                  >
                     <MessageContent
                       content={msg.content}
                       isMe={false}
@@ -721,19 +759,42 @@ export default function ChatWindow({
           onClose={() => setIsEmojiOpen(false)}
           onSelectEmoji={handleSelectEmoji}
         />
+        <StickerPickerPopover
+          isOpen={isStickerOpen}
+          onClose={() => setIsStickerOpen(false)}
+          onSelectSticker={handleSelectSticker}
+        />
 
         <div className="flex items-center gap-1 mb-2 px-1">
           <button
             type="button"
-            onClick={() => setIsEmojiOpen((prev) => !prev)}
+            onClick={() => {
+              setIsStickerOpen(false);
+              setIsEmojiOpen((prev) => !prev);
+            }}
             className={`p-1.5 rounded-md transition-colors ${
               isEmojiOpen
-                ? "text-[#0068ff] bg-blue-50"
-                : "text-slate-500 hover:text-blue-600 hover:bg-slate-100"
+                ? "text-[#0068ff] bg-blue-50 dark:bg-blue-500/15 dark:text-blue-400"
+                : "text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             }`}
-            title="Biểu tượng cảm xúc & Sticker"
+            title="Biểu tượng cảm xúc"
           >
             <Smile className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsEmojiOpen(false);
+              setIsStickerOpen((prev) => !prev);
+            }}
+            className={`p-1.5 rounded-md transition-colors ${
+              isStickerOpen
+                ? "text-[#0068ff] bg-blue-50 dark:bg-blue-500/15 dark:text-blue-400"
+                : "text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            }`}
+            title="Gửi Sticker"
+          >
+            <Sticker className="w-5 h-5" />
           </button>
           <button
             type="button"
