@@ -1,7 +1,8 @@
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { Phone, Video, Info, Smile, Image, Paperclip, Send, X } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
+import EmojiPickerPopover from "./EmojiPickerPopover";
 
 interface ChatWindowProps {
   conversation: Conversation;
@@ -35,6 +36,8 @@ export default function ChatWindow({
   isLoadingMore = false,
 }: ChatWindowProps) {
   const [inputText, setInputText] = useState("");
+  const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const scrollBeforeLoadRef = useRef<{
     conversationId: string;
@@ -117,13 +120,21 @@ export default function ChatWindow({
       void handleLoadMore();
     }
   }
+  function handleSelectEmoji(emoji: string) {
+    setInputText((prev) => prev + emoji);
+    inputRef.current?.focus();
+  }
 
+  useEffect(() => {
+    setIsEmojiOpen(false);
+  }, [conversation.id]);
+  
   function handleSend() {
     if (!inputText.trim()) return;
     onSendMessage(inputText.trim());
     setInputText("");
+    setIsEmojiOpen(false);
   }
-
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
@@ -304,11 +315,22 @@ export default function ChatWindow({
         })}
       </div>
 
-      <div className="bg-white border-t border-slate-200 p-3 shrink-0">
+      <div className="relative bg-white border-t border-slate-200 p-3 shrink-0">
+        <EmojiPickerPopover
+          isOpen={isEmojiOpen}
+          onClose={() => setIsEmojiOpen(false)}
+          onSelectEmoji={handleSelectEmoji}
+        />
+
         <div className="flex items-center gap-1 mb-2 px-1">
           <button
             type="button"
-            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-md transition-colors"
+            onClick={() => setIsEmojiOpen((prev) => !prev)}
+            className={`p-1.5 rounded-md transition-colors ${
+              isEmojiOpen
+                ? "text-[#0068ff] bg-blue-50"
+                : "text-slate-500 hover:text-blue-600 hover:bg-slate-100"
+            }`}
             title="Biểu tượng cảm xúc & Sticker"
           >
             <Smile className="w-5 h-5" />
@@ -331,6 +353,7 @@ export default function ChatWindow({
 
         <div className="flex items-center gap-2">
           <input
+            ref={inputRef}
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
