@@ -6,7 +6,6 @@ import {
   leaveRoom,
   loadConversations,
   loadMoreMessages,
-  selectConversation,
 } from "../chatThunks";
 
 interface ConversationPagination {
@@ -22,8 +21,6 @@ interface ChatState {
   roomMembers: Record<string, RoomMember[]>;
   roomOwners: Record<string, string>;
   pagination: Record<string, ConversationPagination>;
-  isLoadingConversations: boolean;
-  loadingHistory: Record<string, boolean>;
   loadingMore: Record<string, boolean>;
   isCreatingRoom: boolean;
   isJoiningRoom: boolean;
@@ -53,8 +50,6 @@ const initialState: ChatState = {
   roomMembers: {},
   roomOwners: {},
   pagination: {},
-  isLoadingConversations: false,
-  loadingHistory: {},
   loadingMore: {},
   isCreatingRoom: false,
   isJoiningRoom: false,
@@ -189,24 +184,8 @@ const chatSlice = createSlice({
     });
 
     builder
-      .addCase(loadConversations.pending, (state) => {
-        state.isLoadingConversations = true;
-      })
       .addCase(loadConversations.fulfilled, (state, action) => {
-        state.isLoadingConversations = false;
         mergeConversations(state, action.payload);
-      })
-      .addCase(loadConversations.rejected, (state) => {
-        state.isLoadingConversations = false;
-      })
-      .addCase(selectConversation.pending, (state, action) => {
-        state.loadingHistory[action.meta.arg.id] = true;
-      })
-      .addCase(selectConversation.fulfilled, (state, action) => {
-        state.loadingHistory[action.meta.arg.id] = false;
-      })
-      .addCase(selectConversation.rejected, (state, action) => {
-        state.loadingHistory[action.meta.arg.id] = false;
       })
       .addCase(loadMoreMessages.pending, (state, action) => {
         state.loadingMore[action.meta.arg] = true;
@@ -252,7 +231,6 @@ const chatSlice = createSlice({
         delete state.roomMembers[conversationId];
         delete state.roomOwners[conversationId];
         delete state.pagination[conversationId];
-        delete state.loadingHistory[conversationId];
         delete state.loadingMore[conversationId];
         if (state.selectedId === conversationId) state.selectedId = null;
       })

@@ -6,9 +6,7 @@ import EmptyChat from "./EmptyChat";
 import CreateGroupModal from "./CreateGroupModal";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
-import {
-  conversationUpserted,
-} from "../../store/slices/chatSlice";
+import { conversationUpserted } from "../../store/slices/chatSlice";
 import {
   enterRoom,
   leaveRoom,
@@ -195,9 +193,7 @@ export default function ChatInterface() {
           canLeaveRoom={canLeaveRoom}
           onLoadMore={() =>
             selectedId
-              ? dispatch(loadMoreMessages(selectedId))
-                  .unwrap()
-                  .then(() => undefined)
+              ? dispatch(loadMoreMessages(selectedId)).unwrap()
               : Promise.resolve()
           }
           hasMore={currentPagination?.hasMore ?? false}
@@ -207,13 +203,14 @@ export default function ChatInterface() {
         <EmptyChat />
       )}
 
-      <CreateGroupModal
-        isOpen={isCreateGroupOpen}
-        onClose={() => setIsCreateGroupOpen(false)}
-        onCreateGroup={handleCreateGroup}
-        onJoinGroup={handleJoinGroup}
-        loading={isCreatingRoom || isJoiningRoom}
-      />
+      {isCreateGroupOpen && (
+        <CreateGroupModal
+          onClose={() => setIsCreateGroupOpen(false)}
+          onCreateGroup={handleCreateGroup}
+          onJoinGroup={handleJoinGroup}
+          loading={isCreatingRoom || isJoiningRoom}
+        />
+      )}
     </div>
   );
 }

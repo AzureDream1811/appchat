@@ -5,13 +5,6 @@ import {
 } from "../services/storageService";
 import { useAppSelector } from "./useAppSelector";
 
-function uploadInProgressResult() {
-  return {
-    result: false,
-    message: "Một tiến trình upload khác đang chạy.",
-  };
-}
-
 export function useUpload() {
   const isAuthenticated = useAppSelector((state) => Boolean(state.auth.user));
   const [progress, setProgress] = useState(0);
@@ -23,7 +16,11 @@ export function useUpload() {
       return { result: false, message: "Vui lòng đăng nhập.", url: "" };
     }
     if (uploadInProgress.current) {
-      return { ...uploadInProgressResult(), url: "" };
+      return {
+        result: false,
+        message: "Một tiến trình upload khác đang chạy.",
+        url: "",
+      };
     }
 
     uploadInProgress.current = true;
@@ -45,7 +42,11 @@ export function useUpload() {
       return { result: false, message: "Vui lòng đăng nhập.", urls: [] };
     }
     if (uploadInProgress.current) {
-      return { ...uploadInProgressResult(), urls: [] };
+      return {
+        result: false,
+        message: "Một tiến trình upload khác đang chạy.",
+        urls: [],
+      };
     }
 
     uploadInProgress.current = true;

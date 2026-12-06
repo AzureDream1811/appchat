@@ -35,6 +35,13 @@ import {
 type HistoryMessage = PeopleChatMessage | RoomChatMessage;
 type ThunkConfig = { state: RootState; rejectValue: string };
 
+interface FetchedHistory {
+  messages: Message[];
+  hasMore: boolean;
+  roomMembers?: RoomMember[];
+  roomOwner?: string;
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
@@ -56,49 +63,76 @@ function mapHistory(
     }));
 }
 
+async function fetchHistory(
+  conversation: Conversation,
+  page: number,
+  username: string,
+): Promise<FetchedHistory> {
+  if (conversation.type === "group") {
+    const response = await getRoomChatMessages(conversation.name, page);
+    const history = response.chatMess ?? response.chatData ?? [];
+    return {
+      messages: mapHistory(history, conversation.id, username),
+      hasMore: history.length >= 50,
+      roomMembers: response.user ?? response.userList ?? [],
+      roomOwner: response.own,
+    };
+  }
+
+  const history = await getDirectChatMessages(conversation.name, page);
+  return {
+    messages: mapHistory(history, conversation.id, username),
+    hasMore: history.length >= 50,
+  };
+}
+
 export const loadConversations = createAsyncThunk<
   Conversation[],
   string,
   ThunkConfig
->("chat/loadConversations", async (user, { getState, rejectWithValue }) => {
-  try {
-    const userList = await getUserList();
-    if (getState().auth.user !== user) return [];
+>(
+  "chat/loadConversations",
+  async (currentUsername, { getState, rejectWithValue }) => {
+    try {
+      const userList = await getUserList();
+      if (getState().auth.user !== currentUsername) return [];
 
-    const currentUser = user.trim().toLocaleLowerCase();
-    const seen = new Set<string>();
+      const currentUser = currentUsername.trim().toLocaleLowerCase();
+      const seen = new Set<string>();
+      const conversations: Conversation[] = [];
 
-    return userList.flatMap((item) => {
-      const name = item.name.trim();
-      const normalizedName = name.toLocaleLowerCase();
-      const key = `${item.type}:${normalizedName}`;
-      if (!name || normalizedName === currentUser || seen.has(key)) return [];
-      seen.add(key);
+      for (const item of userList) {
+        const name = item.name.trim();
+        const normalizedName = name.toLocaleLowerCase();
+        const key = `${item.type}:${normalizedName}`;
+        if (!name || normalizedName === currentUser || seen.has(key)) continue;
+        seen.add(key);
 
-      const isRoom = item.type === 1;
-      return [
-        {
+        const isRoom = item.type === 1;
+        conversations.push({
           id: getConversationId(isRoom ? "group" : "direct", name),
           name,
           avatar: `https://api.dicebear.com/7.x/${
             isRoom ? "bottts" : "avataaars"
           }/svg?seed=${encodeURIComponent(name)}`,
-          type: isRoom ? ("group" as const) : ("direct" as const),
+          type: isRoom ? "group" : "direct",
           lastMessage: "",
           lastMessageTime: item.actionTime
             ? normalizeChatTimestamp(item.actionTime)
             : "",
           unreadCount: 0,
           isOnline: false,
-        },
-      ];
-    });
-  } catch (error) {
-    return rejectWithValue(
-      getErrorMessage(error, "Không thể tải danh sách cuộc trò chuyện."),
-    );
-  }
-});
+        });
+      }
+
+      return conversations;
+    } catch (error) {
+      return rejectWithValue(
+        getErrorMessage(error, "Không thể tải danh sách cuộc trò chuyện."),
+      );
+    }
+  },
+);
 
 export const selectConversation = createAsyncThunk<
   void,
@@ -114,31 +148,13 @@ export const selectConversation = createAsyncThunk<
     const requestUser = getState().auth.user;
     const username = requestUser ?? "Tôi";
     try {
-      if (conversation.type === "group") {
-        const response = await getRoomChatMessages(conversation.name, 1);
-        if (getState().auth.user !== requestUser) return;
-        const history = response.chatMess ?? response.chatData ?? [];
-        dispatch(
-          historyLoaded({
-            conversationId: conversation.id,
-            messages: mapHistory(history, conversation.id, username),
-            page: 1,
-            hasMore: history.length >= 50,
-            roomMembers: response.user ?? response.userList ?? [],
-            roomOwner: response.own,
-          }),
-        );
-        return;
-      }
-
-      const history = await getDirectChatMessages(conversation.name, 1);
+      const history = await fetchHistory(conversation, 1, username);
       if (getState().auth.user !== requestUser) return;
       dispatch(
         historyLoaded({
           conversationId: conversation.id,
-          messages: mapHistory(history, conversation.id, username),
+          ...history,
           page: 1,
-          hasMore: history.length >= 50,
         }),
       );
     } catch (error) {
@@ -168,31 +184,13 @@ export const loadMoreMessages = createAsyncThunk<
     const username = requestUser ?? "Tôi";
 
     try {
-      if (conversation.type === "group") {
-        const response = await getRoomChatMessages(conversation.name, page);
-        if (getState().auth.user !== requestUser) return;
-        const history = response.chatMess ?? response.chatData ?? [];
-        dispatch(
-          historyLoaded({
-            conversationId,
-            messages: mapHistory(history, conversationId, username),
-            page,
-            hasMore: history.length >= 50,
-            roomMembers: response.user ?? response.userList ?? [],
-            roomOwner: response.own,
-          }),
-        );
-        return;
-      }
-
-      const history = await getDirectChatMessages(conversation.name, page);
+      const history = await fetchHistory(conversation, page, username);
       if (getState().auth.user !== requestUser) return;
       dispatch(
         historyLoaded({
           conversationId,
-          messages: mapHistory(history, conversationId, username),
+          ...history,
           page,
-          hasMore: history.length >= 50,
         }),
       );
     } catch (error) {
