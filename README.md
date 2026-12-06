@@ -376,7 +376,7 @@ Only public configuration belongs here. Never put API secrets or Cloudinary API 
 ### Cloudinary unsigned uploads
 
 1. In the Cloudinary console, open **Settings → Upload → Upload presets** and create a preset.
-2. Set the preset to **Unsigned** and allow raw files as well as images and videos. Set its upload size limit to 100 MB. Images are limited to 10 MB in the app; videos and other files are limited to 100 MB. If you restrict allowed formats in the preset, include every file type you want to send.
+2. Set the preset to **Unsigned** and set its upload size limit to 100 MB. Images are limited to 10 MB in the app; videos and other files are limited to 100 MB. To accept arbitrary file types, don't restrict **Allowed formats**; otherwise, include every file type you want to send.
 3. Set `VITE_CLOUDINARY_CLOUD_NAME` to the Cloudinary cloud name and `VITE_CLOUDINARY_UPLOAD_PRESET` to the preset name in the project-root `.env` file.
 4. Restart `npm run dev`. The app uploads directly to Cloudinary and uses its returned `secure_url`.
 
