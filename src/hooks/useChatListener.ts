@@ -6,7 +6,9 @@ import { messageAdded } from "../store/slices/chatSlice";
 import type { ReceivedChatMessage } from "../types/chat";
 import {
   createDirectConversation,
+  createGroupConversation,
   createMessageId,
+  decodeEmojis,
   formatChatTime,
   getConversationId,
 } from "../utils/chatMessage";
@@ -26,13 +28,22 @@ export function useChatListener() {
     if (!username) return;
 
     return socket.subscribe((res) => {
-      if (res.event !== "SEND_CHAT" || res.status !== "success") return;
+      if (res.event !== "SEND_CHAT") return;
 
-      const data = res.data as ReceivedChatMessage;
-      if (data.type !== 0 && data.type !== 1) return;
+      if (res.status === "error") {
+        console.error("SEND_CHAT error:", res.mes);
+        return;
+      }
+      if (res.status !== "success") return;
+
+      const data = res.data as ReceivedChatMessage | undefined;
+      if (!data) return;
+
+      const messageType = Number(data.type);
+      if (messageType !== 0 && messageType !== 1) return;
       if (data.name.toLocaleLowerCase() === username.toLocaleLowerCase()) return;
 
-      const isRoom = data.type === 1;
+      const isRoom = messageType === 1;
       const peerName = isRoom ? data.to : data.name;
       const conversationType = isRoom ? "group" : "direct";
       const conversationId = getConversationId(conversationType, peerName);
@@ -45,17 +56,16 @@ export function useChatListener() {
       dispatch(
         messageAdded({
           conversationId,
-          ...(isRoom
-            ? {}
-            : {
-                conversation:
-                  existing ?? createDirectConversation(peerName),
-              }),
+          conversation:
+            existing ??
+            (isRoom
+              ? createGroupConversation(peerName)
+              : createDirectConversation(peerName)),
           message: {
             id: createMessageId(data.id),
             conversationId,
             senderName: data.name,
-            content: data.mes,
+            content: decodeEmojis(data.mes),
             createdAt: formatChatTime(data.createAt),
             isMe: false,
           },

@@ -4,6 +4,7 @@ import type {
 } from "../types/chat";
 import type { HistoryPayload, SendChatPayload } from "../types/ws";
 import { socket } from "./socket";
+import { encodeEmojis } from "../utils/chatMessage";
 
 export async function sendChatMessage(
   type: "room" | "people",
@@ -13,7 +14,7 @@ export async function sendChatMessage(
   const request: SendChatPayload = {
     type,
     to: targetName,
-    mes: messageContent.trim(),
+    mes: encodeEmojis(messageContent.trim()),
   };
 
   const sent = await socket.send("SEND_CHAT", request);
