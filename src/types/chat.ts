@@ -6,6 +6,7 @@ export interface Message{
     content: string;
     createdAt: string;
     isMe: boolean;
+    deliveryStatus?: "pending" | "sent";
 
 }
 export interface Conversation {

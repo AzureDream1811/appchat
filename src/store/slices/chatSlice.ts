@@ -15,6 +15,7 @@ interface ChatState {
   roomMembers: Record<string, RoomMember[]>;
   pagination: Record<string, ConversationPagination>;
   isLoadingMore: boolean;
+  error: string | null;
 }
 
 interface HistoryLoadedPayload {
@@ -39,6 +40,7 @@ const initialState: ChatState = {
   roomMembers: {},
   pagination: {},
   isLoadingMore: false,
+  error: null,
 };
 
 const chatSlice = createSlice({
@@ -165,6 +167,46 @@ const chatSlice = createSlice({
         conversation.lastMessageTime = latestMessage?.createdAt ?? "";
       }
     },
+    messageConfirmed(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        optimisticMessageId: string;
+        message: Message;
+      }>,
+    ) {
+      const { conversationId, optimisticMessageId, message } = action.payload;
+      const messages = state.messages[conversationId] ?? [];
+      const index = messages.findIndex(
+        (item) => item.id === optimisticMessageId,
+      );
+      if (index === -1) return;
+      messages[index] = message;
+
+      const conversation = state.conversations.find(
+        (item) => item.id === conversationId,
+      );
+      if (conversation) {
+        conversation.lastMessage = message.content;
+        conversation.lastMessageTime = message.createdAt;
+      }
+    },
+    messageDeliveryUpdated(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        deliveryStatus: Message["deliveryStatus"];
+      }>,
+    ) {
+      const message = state.messages[action.payload.conversationId]?.find(
+        (item) => item.id === action.payload.messageId,
+      );
+      if (message) message.deliveryStatus = action.payload.deliveryStatus;
+    },
+    chatErrorSet(state, action: PayloadAction<string | null>) {
+      state.error = action.payload;
+    },
     loadMoreStarted(state) {
       state.isLoadingMore = true;
     },
@@ -188,10 +230,13 @@ export const {
   conversationSelected,
   conversationUpserted,
   conversationsLoaded,
+  chatErrorSet,
   historyLoaded,
   loadMoreFinished,
   loadMoreStarted,
   messageAdded,
+  messageConfirmed,
+  messageDeliveryUpdated,
   messageRemoved,
 } = chatSlice.actions;
 

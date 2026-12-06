@@ -1,16 +1,24 @@
 import { useEffect, useState } from "react";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import Header from "../common/Header";
 import SideBar from "./SideBar";
 import ChatWindow from "./ChatWindow";
 import EmptyChat from "./EmptyChat";
 import CreateGroupModal from "./CreateGroupModal";
-import { useAppSelector } from "../../hooks/useAppSelector";
-import { useChatActions } from "../../hooks/useChatActions";
-import { useChatListener } from "../../hooks/useChatListener";
+import {
+  enterRoom,
+  leaveRoom,
+  loadConversations,
+  loadMoreMessages,
+  selectConversation,
+  sendMessage,
+  startDirectChat,
+} from "../../store/chatThunks";
+import { chatErrorSet } from "../../store/slices/chatSlice";
 
 export default function ChatInterface() {
-  useChatListener();
-
+  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const {
     conversations,
@@ -19,6 +27,7 @@ export default function ChatInterface() {
     roomMembers,
     pagination,
     isLoadingMore,
+    error: chatError,
   } = useAppSelector((state) => state.chat);
   const selectedConversation = conversations.find(
     (conversation) => conversation.id === selectedId,
@@ -26,23 +35,19 @@ export default function ChatInterface() {
   const [activeTab, setActiveTab] = useState("messages");
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isRoomInfoOpen, setIsRoomInfoOpen] = useState(false);
-
-  const {
-    enterRoom,
-    isCreatingRoom,
-    isJoiningRoom,
-    isLeavingRoom,
-    leaveRoom,
-    loadConversations,
-    loadMoreMessages,
-    selectConversation,
-    sendMessage,
-    startDirectChat,
-  } = useChatActions();
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+  const [isJoiningRoom, setIsJoiningRoom] = useState(false);
+  const [isLeavingRoom, setIsLeavingRoom] = useState(false);
 
   useEffect(() => {
-    if (user) void loadConversations(user);
-  }, [loadConversations, user]);
+    if (user) {
+      void dispatch(loadConversations(user))
+        .unwrap()
+        .catch((error: unknown) =>
+          console.error("Không thể tải danh sách conversation:", error),
+        );
+    }
+  }, [dispatch, user]);
 
   async function handleSelectConversation(conversationId: string) {
     const conversation = conversations.find((item) => item.id === conversationId);
@@ -50,14 +55,14 @@ export default function ChatInterface() {
 
     setIsRoomInfoOpen(false);
     try {
-      await selectConversation(conversation);
+      await dispatch(selectConversation(conversation)).unwrap();
     } catch (error) {
       console.error("Không thể tải lịch sử cuộc trò chuyện:", error);
     }
   }
 
   function handleStartDirectChat(username: string) {
-    void startDirectChat(username).catch((error: unknown) => {
+    void dispatch(startDirectChat(username)).unwrap().catch((error: unknown) => {
       console.error("Không thể mở cuộc trò chuyện:", error);
 
       alert(
@@ -70,16 +75,17 @@ export default function ChatInterface() {
 
   async function handleSendMessage(content: string) {
     if (!selectedConversation) return;
-    try {
-      await sendMessage(selectedConversation, content);
-    } catch (error) {
-      console.error("Gửi tin nhắn qua Socket thất bại:", error);
-    }
+    await dispatch(
+      sendMessage({ conversation: selectedConversation, content }),
+    ).unwrap();
   }
 
   async function handleCreateGroup(groupName: string) {
+    setIsCreatingRoom(true);
     try {
-      await enterRoom(groupName, "create");
+      await dispatch(
+        enterRoom({ roomName: groupName, operation: "create" }),
+      ).unwrap();
       setIsCreateGroupOpen(false);
     } catch (error: unknown) {
       alert(
@@ -87,12 +93,17 @@ export default function ChatInterface() {
           ? error.message
           : "Tạo nhóm thất bại! Tên nhóm có thể đã tồn tại trên hệ thống.",
       );
+    } finally {
+      setIsCreatingRoom(false);
     }
   }
 
   async function handleJoinGroup(groupName: string) {
+    setIsJoiningRoom(true);
     try {
-      await enterRoom(groupName, "join");
+      await dispatch(
+        enterRoom({ roomName: groupName, operation: "join" }),
+      ).unwrap();
       setIsCreateGroupOpen(false);
       return true;
     } catch (error: unknown) {
@@ -102,16 +113,31 @@ export default function ChatInterface() {
           : "Tham gia phòng thất bại! Phòng có thể không tồn tại.",
       );
       return false;
+    } finally {
+      setIsJoiningRoom(false);
     }
   }
 
   async function handleLeaveRoom() {
     if (!selectedConversation) return;
+    if (
+      !window.confirm(`Bạn có chắc muốn rời phòng "${selectedConversation.name}"?`)
+    ) {
+      return;
+    }
+    setIsLeavingRoom(true);
     try {
-      if (await leaveRoom(selectedConversation)) setIsRoomInfoOpen(false);
+      await dispatch(leaveRoom(selectedConversation)).unwrap();
+      setIsRoomInfoOpen(false);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Không thể rời phòng.");
+    } finally {
+      setIsLeavingRoom(false);
     }
+  }
+
+  async function handleLoadMore() {
+    await dispatch(loadMoreMessages()).unwrap();
   }
 
   const currentMessages = selectedId ? messages[selectedId] ?? [] : [];
@@ -148,9 +174,11 @@ export default function ChatInterface() {
           onLeaveRoom={handleLeaveRoom}
           isLeavingRoom={isLeavingRoom}
           canLeaveRoom={true}
-          onLoadMore={loadMoreMessages}
+          onLoadMore={handleLoadMore}
           hasMore={currentPagination?.hasMore ?? false}
           isLoadingMore={isLoadingMore}
+          error={chatError}
+          onDismissError={() => dispatch(chatErrorSet(null))}
         />
       ) : (
         <EmptyChat />

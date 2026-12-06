@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import { Phone, Video, Info, Smile, Image, Paperclip, Send, X } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
@@ -7,7 +7,7 @@ import EmojiPickerPopover from "./EmojiPickerPopover";
 interface ChatWindowProps {
   conversation: Conversation;
   messages: Message[];
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string) => Promise<void>;
   onToggleInfo?: () => void;
   isInfoOpen?: boolean;
   roomMembers?: RoomMember[];
@@ -18,6 +18,8 @@ interface ChatWindowProps {
   onLoadMore?: () => Promise<void>;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  error?: string | null;
+  onDismissError?: () => void;
 }
 
 export default function ChatWindow({
@@ -34,9 +36,12 @@ export default function ChatWindow({
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,
+  error,
+  onDismissError,
 }: ChatWindowProps) {
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const scrollBeforeLoadRef = useRef<{
@@ -125,15 +130,26 @@ export default function ChatWindow({
     inputRef.current?.focus();
   }
 
-  useEffect(() => {
-    setIsEmojiOpen(false);
-  }, [conversation.id]);
-  
-  function handleSend() {
-    if (!inputText.trim()) return;
-    onSendMessage(inputText.trim());
-    setInputText("");
-    setIsEmojiOpen(false);
+  async function handleSend() {
+    const draft = inputText;
+    const content = draft.trim();
+    if (!content || isSending) return;
+
+    setIsSending(true);
+    try {
+      await onSendMessage(content);
+      setInputText((current) => (current === draft ? "" : current));
+      setIsEmojiOpen(false);
+    } catch (error) {
+      console.error("Gửi tin nhắn thất bại:", error);
+      window.alert(
+        error instanceof Error
+          ? `Không thể gửi tin nhắn: ${error.message}`
+          : "Không thể gửi tin nhắn. Vui lòng thử lại.",
+      );
+    } finally {
+      setIsSending(false);
+    }
   }
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
@@ -190,6 +206,23 @@ export default function ChatWindow({
           </button>
         </div>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={onDismissError}
+            className="rounded p-1 hover:bg-red-100"
+            aria-label="Đóng thông báo lỗi"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {isInfoOpen && conversation.type === "group" && (
         <aside className="absolute right-0 top-0 bottom-0 z-30 w-80 border-l border-slate-200 bg-white shadow-xl">
@@ -364,8 +397,8 @@ export default function ChatWindow({
 
           <button
             type="button"
-            onClick={handleSend}
-            disabled={!inputText.trim()}
+            onClick={() => void handleSend()}
+            disabled={!inputText.trim() || isSending}
             className="w-10 h-10 rounded-xl bg-[#0068ff] hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none shadow-md shadow-blue-500/20"
             title="Gửi tin nhắn"
           >

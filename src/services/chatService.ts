@@ -1,9 +1,16 @@
 import type {
   PeopleChatHistory,
   PeopleChatMessages,
+  ReceivedChatMessage,
 } from "../types/chat";
-import type { HistoryPayload, SendChatPayload } from "../types/ws";
+import type { HistoryPayload, SendChatPayload, WsResponse } from "../types/ws";
 import { socket } from "./socket";
+
+type ChatEventListener = (response: WsResponse<unknown>) => void;
+
+export interface IncomingChatMessage extends Omit<ReceivedChatMessage, "id"> {
+  id?: number;
+}
 
 export async function sendChatMessage(
   type: "room" | "people",
@@ -20,6 +27,28 @@ export async function sendChatMessage(
   if (!sent) {
     throw new Error("Không thể gửi tin nhắn qua Socket.");
   }
+}
+
+export function subscribeToChatMessages(
+  listener: ChatEventListener,
+): () => void {
+  return socket.subscribe((response) => {
+    if (response.event === "SEND_CHAT") listener(response);
+  });
+}
+
+export function isReceivedChatMessage(
+  value: unknown,
+): value is IncomingChatMessage {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Record<string, unknown>;
+  return (
+    typeof message.name === "string" &&
+    typeof message.to === "string" &&
+    typeof message.mes === "string" &&
+    (message.type === 0 || message.type === 1) &&
+    (message.id === undefined || typeof message.id === "number")
+  );
 }
 
 export async function getDirectChatMessages(

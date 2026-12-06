@@ -108,10 +108,12 @@ Sending a message:
 
 ```text
 Chat component
-  → Redux action
-  → WebSocket middleware
+  → Redux async thunk
+  → chatService
+  → WebSocket service (`SEND_CHAT`: `type`, `to`, `mes`)
   → WebSocket server
-  → Redux state update
+  ← chatService subscription
+  → Redux middleware updates message state
   → UI displays message
 ```
 
