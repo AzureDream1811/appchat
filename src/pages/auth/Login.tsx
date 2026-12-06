@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { setSession } from "../../store/slices/authSlice";
 import { socket } from "../../services/socket";
@@ -8,6 +8,7 @@ import type { LoginResponse } from "../../types/auth";
 export default function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
@@ -21,7 +22,13 @@ export default function LoginPage() {
     void socket.request<LoginResponse>("LOGIN", { user: username, pass: password })
       .then((result) => {
         dispatch(setSession({ user: username, reLoginCode: result.RE_LOGIN_CODE }));
-        navigate("/chat");
+        const fromLocation = (
+          location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null
+        )?.from;
+        const redirectTarget = fromLocation?.pathname
+          ? `${fromLocation.pathname}${fromLocation.search ?? ""}${fromLocation.hash ?? ""}`
+          : "/chat";
+        navigate(redirectTarget, { replace: true });
       })
       .catch((reason: unknown) => {
         setError(reason instanceof Error ? reason.message : "Đăng nhập thất bại.");
