@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, LoaderCircle, TriangleAlert } from "lucide-react";
-import { useChatActions } from "../../hooks/useChatActions";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { enterRoom } from "../../store/chatThunks";
 
 export default function JoinRoomByLink() {
   const { roomName } = useParams<{ roomName: string }>();
   const navigate = useNavigate();
-  const { enterRoom } = useChatActions();
+  const dispatch = useAppDispatch();
   const targetRoom = roomName?.trim() ?? "";
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     targetRoom ? "loading" : "error",
@@ -30,7 +31,10 @@ export default function JoinRoomByLink() {
     if (attemptedRoomRef.current !== targetRoom) {
       attemptedRoomRef.current = targetRoom;
 
-      void enterRoom(targetRoom, "join")
+      void dispatch(
+        enterRoom({ roomName: targetRoom, operation: "join" }),
+      )
+        .unwrap()
         .then(() => {
           if (!mountedRef.current) return;
           setStatus("success");
@@ -41,7 +45,11 @@ export default function JoinRoomByLink() {
         .catch((error: unknown) => {
           if (!mountedRef.current) return;
           const message =
-            error instanceof Error ? error.message : "Không thể tham gia nhóm.";
+            typeof error === "string"
+              ? error
+              : error instanceof Error
+                ? error.message
+                : "Không thể tham gia nhóm.";
           setStatus("error");
           setErrorMessage(
             message === "Room not found"
@@ -57,7 +65,7 @@ export default function JoinRoomByLink() {
         window.clearTimeout(redirectTimerRef.current);
       }
     };
-  }, [enterRoom, navigate, targetRoom]);
+  }, [dispatch, navigate, targetRoom]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">

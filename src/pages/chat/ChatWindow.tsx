@@ -3,6 +3,7 @@ import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Chec
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
+import { formatChatTime } from "../../utils/chatMessage";
 
 interface ChatWindowProps {
   conversation: Conversation;
@@ -353,7 +354,7 @@ export default function ChatWindow({
           if (msg.isMe) {
             return (
               <div key={msg.id} className="flex justify-end items-end gap-2">
-                <span className="text-[11px] text-slate-400 mb-1">{msg.createdAt}</span>
+                <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 <div className="max-w-[70%] md:max-w-[60%] bg-[#0068ff] text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs break-words text-base leading-relaxed">
                   {msg.content}
                 </div>
@@ -384,7 +385,7 @@ export default function ChatWindow({
                   <div className="bg-white text-slate-800 px-4 py-2.5 rounded-2xl rounded-bl-xs border border-slate-100 shadow-2xs break-words text-base leading-relaxed">
                     {msg.content}
                   </div>
-                  <span className="text-[11px] text-slate-400 mb-1">{msg.createdAt}</span>
+                  <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 </div>
               </div>
             </div>

@@ -2,6 +2,7 @@ import { useState, type SyntheticEvent } from "react";
 import { Users } from "lucide-react";
 import type { Conversation } from "../../types/chat";
 import { checkUserExist } from "../../services/userService";
+import { formatChatTime } from "../../utils/chatMessage";
 import SearchBar from "./SearchBar";
 
 interface ConversationListProps {
@@ -248,7 +249,9 @@ export default function ConversationList({
                       {item.name}
                     </h4>
                     <span className="text-[12px] text-slate-500 shrink-0 ml-2">
-                      {item.lastMessageTime}
+                      {item.lastMessageTime
+                        ? formatChatTime(item.lastMessageTime)
+                        : ""}
                     </span>
                   </div>
 

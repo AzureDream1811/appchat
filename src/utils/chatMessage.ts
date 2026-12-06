@@ -6,11 +6,15 @@ const timeOptions: Intl.DateTimeFormatOptions = {
   hour: "2-digit",
   minute: "2-digit",
   timeZone: "Asia/Ho_Chi_Minh",
+  hourCycle: "h23",
 };
 
-function parseChatDate(value: string): Date | null {
-  const numericValue = Number(value);
-  if (Number.isFinite(numericValue) && value.trim() !== "") {
+function parseChatDate(value: string | number): Date | null {
+  const rawValue = String(value).trim();
+  if (!rawValue || /^\d{1,2}:\d{2}(?::\d{2})?$/.test(rawValue)) return null;
+
+  if (/^-?\d+(?:\.\d+)?$/.test(rawValue)) {
+    const numericValue = Number(rawValue);
     const timestamp = Math.abs(numericValue) < 1_000_000_000_000
       ? numericValue * 1_000
       : numericValue;
@@ -18,12 +22,24 @@ function parseChatDate(value: string): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  const hasTimezone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(value);
-  const normalizedValue = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)
-    ? `${value.replace(" ", "T")}${hasTimezone ? "" : "+07:00"}`
-    : value;
+  const hasTimezone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(rawValue);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawValue)) {
+    const date = new Date(`${rawValue}T00:00:00+07:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  const normalizedValue = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(rawValue)
+    ? `${rawValue.replace(" ", "T")}${hasTimezone ? "" : "+07:00"}`
+    : rawValue;
   const date = new Date(normalizedValue);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function normalizeChatTimestamp(value?: string | number): string {
+  if (value === undefined || value === "") return new Date().toISOString();
+
+  const date = parseChatDate(value);
+  return date ? date.toISOString() : String(value);
 }
 
 export function createMessageId(serverId?: number): string {
@@ -34,13 +50,13 @@ export function createMessageId(serverId?: number): string {
   return `msg-local-${Date.now()}-${generatedMessageSequence++}`;
 }
 
-export function formatChatTime(value?: string): string {
-  if (!value) {
-    return new Date().toLocaleTimeString([], timeOptions);
+export function formatChatTime(value?: string | number): string {
+  if (value === undefined || value === "") {
+    return new Date().toLocaleTimeString("vi-VN", timeOptions);
   }
 
   const date = parseChatDate(value);
-  return date ? date.toLocaleTimeString([], timeOptions) : value;
+  return date ? date.toLocaleTimeString("vi-VN", timeOptions) : String(value);
 }
 
 export function getConversationId(

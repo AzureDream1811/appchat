@@ -108,21 +108,23 @@ Sending a message:
 
 ```text
 Chat component
-  → Redux action
-  → WebSocket middleware
+  → Redux thunk (optimistic state update)
+  → chatService
   → WebSocket server
-  → Redux state update
-  → UI displays message
+  → WebSocket middleware handles incoming messages
+  → Redux state
+  → UI displays the message
 ```
 
-Loading user data:
+Loading conversations and message history:
 
 ```text
 React component
-  → Axios service
-  → External API server
+  → Redux thunk
+  → WebSocket service
+  → WebSocket server
   → Redux state
-  → UI displays data
+  → UI displays the data
 ```
 
 Uploading an image:

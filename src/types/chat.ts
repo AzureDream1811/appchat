@@ -20,11 +20,11 @@ export interface Conversation {
 }
 
 export interface ReceivedChatMessage {
-  id: number;
+  id?: number;
   name: string;
   to: string;
   mes: string;
-  createAt?: string;
+  createAt?: string | number;
   type: number;
 }
 
@@ -33,7 +33,7 @@ export interface PeopleChatMessage {
   name: string;
   to: string;
   mes: string;
-  createAt: string;
+  createAt: string | number;
   type: 0;
 }
 
@@ -54,7 +54,7 @@ export interface RoomChatMessage {
   name: string;
   to: string;
   mes: string;
-  createAt: string;
+  createAt: string | number;
   type: number;
 }
 
@@ -85,7 +85,7 @@ export interface OutRoomResponse {
 export interface UserListItem {
   name: string;
   type: 0 | 1;
-  actionTime: string;
+  actionTime: string | number;
 }
 
 export type UserList = UserListItem[];
