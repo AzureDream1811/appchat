@@ -63,3 +63,34 @@ export function createDirectConversation(username: string): Conversation {
     isOnline: false,
   };
 }
+
+const EMOJI_REGEX =
+  /(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*|[\uD800-\uDBFF][\uDC00-\uDFFF])/gu;
+const ENCODED_EMOJI_REGEX =
+  /:((?=[#%0-9A-Fa-f*]*%[0-9A-Fa-f]{2})(?:%[0-9A-Fa-f]{2}|[#*0-9])+):/g;
+
+export function encodeEmojis(text: string): string {
+  return text.replace(EMOJI_REGEX, (emoji) => `:${encodeURIComponent(emoji)}:`);
+}
+
+export function decodeEmojis(text: string): string {
+  return text.replace(ENCODED_EMOJI_REGEX, (full, encoded: string) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return full;
+    }
+  });
+}
+
+export function createGroupConversation(roomName: string): Conversation {
+  return {
+    id: getConversationId("group", roomName),
+    name: roomName,
+    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(roomName)}`,
+    type: "group",
+    lastMessage: "",
+    lastMessageTime: "",
+    unreadCount: 0,
+  };
+}

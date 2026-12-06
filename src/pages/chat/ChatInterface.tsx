@@ -17,6 +17,7 @@ export default function ChatInterface() {
     selectedId,
     messages,
     roomMembers,
+    roomOwners,
     pagination,
     isLoadingMore,
   } = useAppSelector((state) => state.chat);
@@ -117,6 +118,11 @@ export default function ChatInterface() {
   const currentMessages = selectedId ? messages[selectedId] ?? [] : [];
   const currentPagination = selectedId ? pagination[selectedId] : undefined;
   const currentRoomMembers = selectedId ? roomMembers[selectedId] ?? [] : [];
+  const currentRoomOwner = selectedId ? roomOwners[selectedId] : undefined;
+  const canLeaveRoom =
+    !currentRoomOwner ||
+    !user ||
+    currentRoomOwner.toLowerCase() !== user.toLowerCase();
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-white select-none">
@@ -144,10 +150,12 @@ export default function ChatInterface() {
           }}
           isInfoOpen={isRoomInfoOpen}
           roomMembers={currentRoomMembers}
+          roomOwner={currentRoomOwner}
+          currentUsername={user ?? undefined}
           onCloseInfo={() => setIsRoomInfoOpen(false)}
           onLeaveRoom={handleLeaveRoom}
           isLeavingRoom={isLeavingRoom}
-          canLeaveRoom={true}
+          canLeaveRoom={canLeaveRoom}
           onLoadMore={loadMoreMessages}
           hasMore={currentPagination?.hasMore ?? false}
           isLoadingMore={isLoadingMore}

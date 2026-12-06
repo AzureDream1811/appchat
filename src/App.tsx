@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAppDispatch } from "./hooks/useAppDispatch";
 import { socket } from "./services/socket";
-import type { LoginResponse } from "./types/auth";
 import { clearSession, setSession } from "./store/slices/authSlice";
 
 export default function App() {
@@ -11,11 +10,17 @@ export default function App() {
   const bootstrapStarted = useRef(false);
 
   useEffect(() => {
+    socket.setSessionCallbacks({
+      onSessionUpdated: (user, reLoginCode) => {
+        dispatch(setSession({ user, reLoginCode }));
+      },
+      onSessionInvalid: () => {
+        dispatch(clearSession());
+      },
+    });
+
     const unsubscribe = socket.subscribe((response) => {
       console.log("WS IN:", response);
-      if (response.event === "AUTH" && response.status === "error") {
-        dispatch(clearSession());
-      }
     });
 
     if (!bootstrapStarted.current) {
@@ -23,7 +28,10 @@ export default function App() {
       void bootstrap();
     }
 
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      socket.setSessionCallbacks({});
+    };
 
     async function bootstrap() {
       try {
@@ -36,8 +44,10 @@ export default function App() {
           return;
         }
 
-        const result = await socket.request<LoginResponse>("RE_LOGIN", { user, code });
-        dispatch(setSession({ user, reLoginCode: result.RE_LOGIN_CODE }));
+        const recovered = await socket.tryRelogin();
+        if (!recovered) {
+          dispatch(clearSession());
+        }
       } catch (error) {
         console.error(error);
         dispatch(clearSession());

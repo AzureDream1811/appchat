@@ -33,6 +33,7 @@ import { getUserList } from "../services/userService";
 import {
   createDirectConversation,
   createMessageId,
+  decodeEmojis,
   formatChatTime,
   getConversationId,
 } from "../utils/chatMessage";
@@ -51,9 +52,9 @@ function mapHistory(
       id: createMessageId(message.id),
       conversationId,
       senderName: message.name,
-      content: message.mes,
+      content: decodeEmojis(message.mes),
       createdAt: formatChatTime(message.createAt),
-      isMe: message.name === username,
+      isMe: message.name.toLocaleLowerCase() === username.toLocaleLowerCase(),
     }));
 }
 
@@ -124,8 +125,9 @@ export function useChatActions() {
             conversationId: conversation.id,
             messages: mapHistory(history, conversation.id, username),
             page: 1,
-            hasMore: history.length >= 0,
+            hasMore: history.length >= 50,
             roomMembers: response.user ?? response.userList ?? [],
+            roomOwner: response.own,
           }),
         );
         return;
@@ -137,7 +139,7 @@ export function useChatActions() {
           conversationId: conversation.id,
           messages: mapHistory(history, conversation.id, username),
           page: 1,
-          hasMore: history.length >= 0,
+          hasMore: history.length >= 50,
         }),
       );
     },
@@ -194,8 +196,9 @@ export function useChatActions() {
             conversationId: selectedId,
             messages: mapHistory(history, selectedId, username),
             page: nextPage,
-            hasMore: history.length >= 0,
+            hasMore: history.length >= 50,
             roomMembers: response.user ?? response.userList ?? [],
+            roomOwner: response.own,
           }),
         );
       } else {
@@ -208,7 +211,7 @@ export function useChatActions() {
             conversationId: selectedId,
             messages: mapHistory(history, selectedId, username),
             page: nextPage,
-            hasMore: history.length >= 0,
+            hasMore: history.length >= 50,
           }),
         );
       }
@@ -292,8 +295,9 @@ export function useChatActions() {
             conversationId,
             messages,
             page: 1,
-            hasMore: history.length >= 0,
+            hasMore: history.length >= 50,
             roomMembers: members,
+            roomOwner: room.own ?? (isCreating ? username : undefined),
           }),
         );
         dispatch(conversationSelected(conversationId));

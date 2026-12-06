@@ -13,6 +13,7 @@ interface ChatState {
   selectedId: string | null;
   messages: Record<string, Message[]>;
   roomMembers: Record<string, RoomMember[]>;
+  roomOwners: Record<string, string>;
   pagination: Record<string, ConversationPagination>;
   isLoadingMore: boolean;
 }
@@ -23,6 +24,7 @@ interface HistoryLoadedPayload {
   page: number;
   hasMore: boolean;
   roomMembers?: RoomMember[];
+  roomOwner?: string;
 }
 
 interface MessageAddedPayload {
@@ -37,6 +39,7 @@ const initialState: ChatState = {
   selectedId: null,
   messages: {},
   roomMembers: {},
+  roomOwners: {},
   pagination: {},
   isLoadingMore: false,
 };
@@ -50,7 +53,8 @@ const chatSlice = createSlice({
       const conversationsWithMessages = state.conversations.filter(
         (conversation) =>
           !loadedIds.has(conversation.id) &&
-          (state.messages[conversation.id]?.length ?? 0) > 0,
+          ((state.messages[conversation.id]?.length ?? 0) > 0 ||
+            state.pagination[conversation.id] !== undefined),
       );
       state.conversations = [
         ...action.payload.map((conversation) => {
@@ -101,11 +105,12 @@ const chatSlice = createSlice({
       );
       delete state.messages[conversationId];
       delete state.roomMembers[conversationId];
+      delete state.roomOwners[conversationId];
       delete state.pagination[conversationId];
       if (state.selectedId === conversationId) state.selectedId = null;
     },
     historyLoaded(state, action: PayloadAction<HistoryLoadedPayload>) {
-      const { conversationId, messages, page, hasMore, roomMembers } = action.payload;
+      const { conversationId, messages, page, hasMore, roomMembers, roomOwner } = action.payload;
       const combined = [...messages, ...(state.messages[conversationId] ?? [])];
       const seenIds = new Set<string>();
       state.messages[conversationId] = combined.filter((message) => {
@@ -115,6 +120,7 @@ const chatSlice = createSlice({
       });
       state.pagination[conversationId] = { page, hasMore };
       if (roomMembers) state.roomMembers[conversationId] = roomMembers;
+      if (roomOwner) state.roomOwners[conversationId] = roomOwner;
 
       if (page === 1 && messages.length > 0) {
         const conversation = state.conversations.find(

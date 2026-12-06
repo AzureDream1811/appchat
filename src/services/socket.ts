@@ -1,7 +1,16 @@
+import type { LoginResponse } from "../types/auth";
 import type { ChatEvent, WsRequest, WsResponse } from "../types/ws";
 
 const SOCKET_URL = "wss://chat.longapp.io.vn/chat/chat";
 const REQUEST_TIMEOUT = 10_000;
+const RECONNECT_DELAY_MS = 1_500;
+
+const PUBLIC_EVENTS = new Set<ChatEvent>([
+  "LOGIN",
+  "REGISTER",
+  "RE_LOGIN",
+  "LOGOUT",
+]);
 
 type SocketListener = (response: WsResponse<unknown>) => void;
 
@@ -12,20 +21,40 @@ interface PendingRequest {
   timeoutId: number;
 }
 
+interface SessionCallbacks {
+  onSessionUpdated?: (user: string, reLoginCode: string) => void;
+  onSessionInvalid?: () => void;
+}
+
 class SocketService {
   private ws: WebSocket | null = null;
   private listeners = new Set<SocketListener>();
   private connecting: Promise<void> | null = null;
   private pendingRequests = new Set<PendingRequest>();
+  private isAuthenticated = false;
+  private reloginPromise: Promise<boolean> | null = null;
+  private reconnectTimer: number | null = null;
+  private manualDisconnect = false;
+  private sessionCallbacks: SessionCallbacks = {};
+
+  setSessionCallbacks(callbacks: SessionCallbacks): void {
+    this.sessionCallbacks = callbacks;
+  }
 
   // Connect to the WebSocket server
   connect(): Promise<void> {
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+
     if (this.ws?.readyState === WebSocket.OPEN) return Promise.resolve();
     if (this.connecting) return this.connecting;
 
     this.connecting = new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(SOCKET_URL);
       this.ws = ws;
+      this.manualDisconnect = false;
 
       ws.onopen = () => {
         this.connecting = null;
@@ -42,6 +71,61 @@ class SocketService {
     return this.connecting;
   }
 
+  async tryRelogin(): Promise<boolean> {
+    if (this.isAuthenticated && this.ws?.readyState === WebSocket.OPEN) {
+      return true;
+    }
+    if (this.reloginPromise) {
+      return this.reloginPromise;
+    }
+
+    const user = localStorage.getItem("user");
+    const code = localStorage.getItem("reLoginCode");
+    if (!user || !code) {
+      return false;
+    }
+
+    this.reloginPromise = (async () => {
+      try {
+        const result = await this.rawRequest<LoginResponse>("RE_LOGIN", {
+          user,
+          code,
+        });
+        const nextCode = result?.RE_LOGIN_CODE || code;
+        this.isAuthenticated = true;
+        this.sessionCallbacks.onSessionUpdated?.(user, nextCode);
+        return true;
+      } catch (error) {
+        this.isAuthenticated = false;
+        const message =
+          error instanceof Error ? error.message : "Reconnect failed.";
+        if (
+          message !== "Request timed out." &&
+          message !== "WebSocket connection closed." &&
+          message !== "WebSocket connection error." &&
+          message !== "WebSocket is not connected."
+        ) {
+          this.sessionCallbacks.onSessionInvalid?.();
+        }
+        return false;
+      } finally {
+        this.reloginPromise = null;
+      }
+    })();
+
+    return this.reloginPromise;
+  }
+
+  private async ensureAuthenticated(): Promise<void> {
+    await this.connect();
+    if (this.isAuthenticated) return;
+
+    const recovered = await this.tryRelogin();
+    if (!recovered) {
+      throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+    }
+  }
+
   // Handle incoming WebSocket messages by parsing the JSON and notifying listeners
   // resolve/reject pending requests based on the event type and status
   private handleMessage(event: MessageEvent): void {
@@ -54,6 +138,30 @@ class SocketService {
       return;
     }
 
+    if (
+      (res.event === "LOGIN" || res.event === "RE_LOGIN") &&
+      res.status === "success"
+    ) {
+      this.isAuthenticated = true;
+    } else if (res.event === "LOGOUT" && res.status === "success") {
+      this.isAuthenticated = false;
+    } else if (res.event === "AUTH" && res.status === "error") {
+      this.isAuthenticated = false;
+      const authError = new Error(
+        res.mes || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      );
+      for (const p of [...this.pendingRequests]) {
+        if (!PUBLIC_EVENTS.has(p.event)) {
+          window.clearTimeout(p.timeoutId);
+          this.pendingRequests.delete(p);
+          p.reject(authError);
+        }
+      }
+      if (!this.reloginPromise) {
+        void this.tryRelogin();
+      }
+    }
+
     this.listeners.forEach((listener) => {
       try {
         listener(res);
@@ -61,7 +169,7 @@ class SocketService {
         console.error(error);
       }
     });
-    
+
     const pending = [...this.pendingRequests].find(
       (p) => p.event === res.event,
     );
@@ -82,7 +190,21 @@ class SocketService {
     if (this.ws !== ws) return;
     this.ws = null;
     this.connecting = null;
+    this.isAuthenticated = false;
     this.rejectAllPending(new Error("WebSocket connection closed."));
+
+    const hasStoredSession =
+      Boolean(localStorage.getItem("user")) &&
+      Boolean(localStorage.getItem("reLoginCode"));
+
+    if (!this.manualDisconnect && hasStoredSession && this.reconnectTimer === null) {
+      this.reconnectTimer = window.setTimeout(() => {
+        this.reconnectTimer = null;
+        void this.connect()
+          .then(() => this.tryRelogin())
+          .catch(() => undefined);
+      }, RECONNECT_DELAY_MS);
+    }
   }
 
   // Reject all pending requests with the provided error
@@ -96,7 +218,11 @@ class SocketService {
 
   // Send a message to the WebSocket server
   async send<T>(event: ChatEvent, data?: T): Promise<boolean> {
-    await this.connect();
+    if (PUBLIC_EVENTS.has(event)) {
+      await this.connect();
+    } else {
+      await this.ensureAuthenticated();
+    }
 
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return false;
@@ -113,6 +239,16 @@ class SocketService {
 
   // Request a response from the WebSocket server
   async request<T>(event: ChatEvent, data?: unknown): Promise<T> {
+    if (PUBLIC_EVENTS.has(event)) {
+      await this.connect();
+    } else {
+      await this.ensureAuthenticated();
+    }
+
+    return this.rawRequest<T>(event, data);
+  }
+
+  private async rawRequest<T>(event: ChatEvent, data?: unknown): Promise<T> {
     await this.connect();
 
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
@@ -158,6 +294,12 @@ class SocketService {
 
   // Disconnect from the WebSocket server
   disconnect(): void {
+    this.manualDisconnect = true;
+    this.isAuthenticated = false;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     this.ws?.close();
     this.ws = null;
     this.connecting = null;

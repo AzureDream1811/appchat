@@ -1,5 +1,5 @@
-import { useState, useRef, useLayoutEffect, useEffect } from "react";
-import { Phone, Video, Info, Smile, Image, Paperclip, Send, X } from "lucide-react";
+import { useState, useRef, useLayoutEffect } from "react";
+import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2 } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
@@ -11,6 +11,8 @@ interface ChatWindowProps {
   onToggleInfo?: () => void;
   isInfoOpen?: boolean;
   roomMembers?: RoomMember[];
+  roomOwner?: string;
+  currentUsername?: string;
   onCloseInfo?: () => void;
   onLeaveRoom?: () => void;
   isLeavingRoom?: boolean;
@@ -27,6 +29,8 @@ export default function ChatWindow({
   onToggleInfo,
   isInfoOpen = false,
   roomMembers = [],
+  roomOwner,
+  currentUsername,
   onCloseInfo,
   onLeaveRoom,
   isLeavingRoom = false,
@@ -37,6 +41,7 @@ export default function ChatWindow({
 }: ChatWindowProps) {
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const [isCopiedLink, setIsCopiedLink] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const scrollBeforeLoadRef = useRef<{
@@ -125,9 +130,21 @@ export default function ChatWindow({
     inputRef.current?.focus();
   }
 
-  useEffect(() => {
-    setIsEmojiOpen(false);
-  }, [conversation.id]);
+  const inviteLink =
+    conversation.type === "group"
+      ? `${window.location.origin}/join-room/${encodeURIComponent(conversation.name)}`
+      : "";
+
+  async function handleCopyInviteLink() {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setIsCopiedLink(true);
+      window.setTimeout(() => setIsCopiedLink(false), 2000);
+    } catch (error) {
+      console.error("Không thể sao chép link mời:", error);
+    }
+  }
   
   function handleSend() {
     if (!inputText.trim()) return;
@@ -192,8 +209,8 @@ export default function ChatWindow({
       </div>
 
       {isInfoOpen && conversation.type === "group" && (
-        <aside className="absolute right-0 top-0 bottom-0 z-30 w-80 border-l border-slate-200 bg-white shadow-xl">
-          <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
+        <aside className="absolute right-0 top-0 bottom-0 z-30 flex w-80 flex-col border-l border-slate-200 bg-white shadow-xl">
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-4">
             <div>
               <h3 className="font-bold text-slate-800">Thông tin phòng</h3>
               <p className="text-xs text-slate-500">{roomMembers.length} thành viên</p>
@@ -208,29 +225,89 @@ export default function ChatWindow({
             </button>
           </div>
 
-          <div className="p-4">
+          <div className="flex-1 overflow-y-auto p-4">
             <p className="mb-3 text-sm font-semibold text-slate-700">
               Thành viên hiện tại
             </p>
             {roomMembers.length === 0 ? (
               <p className="text-sm text-slate-400">Không có thành viên.</p>
             ) : (
-              <div className="space-y-2">
-                {roomMembers.map((member) => (
-                  <div
-                    key={`${member.id}-${member.name}`}
-                    className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50"
-                  >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
-                      {member.name.charAt(0).toUpperCase()}
+              <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                {roomMembers.map((member) => {
+                  const isOwner =
+                    Boolean(roomOwner) &&
+                    member.name.toLowerCase() === roomOwner?.toLowerCase();
+                  const isCurrentUser =
+                    Boolean(currentUsername) &&
+                    member.name.toLowerCase() === currentUsername?.toLowerCase();
+
+                  return (
+                    <div
+                      key={`${member.id}-${member.name}`}
+                      className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-slate-50"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
+                          {member.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="truncate text-sm font-medium text-slate-700">
+                          {member.name}
+                          {isCurrentUser && (
+                            <span className="ml-1 text-xs font-normal text-slate-400">
+                              (Bạn)
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      {isOwner && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200/80">
+                          <Crown className="h-3 w-3" />
+                          Trưởng nhóm
+                        </span>
+                      )}
                     </div>
-                    <span className="text-sm font-medium text-slate-700">
-                      {member.name}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                <Link2 className="h-4 w-4 text-[#0068ff]" />
+                <span>Link tham gia nhóm</span>
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                <p
+                  className="flex-1 truncate text-xs text-slate-600 select-text"
+                  title={inviteLink}
+                >
+                  {inviteLink}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyInviteLink()}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    isCopiedLink
+                      ? "bg-emerald-500 text-white"
+                      : "bg-[#0068ff] text-white hover:bg-blue-700"
+                  }`}
+                  title="Sao chép link mời"
+                >
+                  {isCopiedLink ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Đã chép
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Sao chép
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
 
             <div className="mt-5 border-t border-slate-200 pt-4">
               <button

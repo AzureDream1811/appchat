@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import ChatInterface from "./pages/chat/ChatInterface";
+import JoinRoomByLink from "./pages/chat/JoinRoomByLink";
 import NotFound from "./pages/error/NotFound";
 import RequireAuth from "./routes/RequireAuth";
 import { store } from "./store/reduxStore";
@@ -22,7 +23,10 @@ const router = createBrowserRouter([
       { path: "register", element: <Register /> },
       {
         element: <RequireAuth />,
-        children: [{ path: "chat", element: <ChatInterface /> }],
+        children: [
+          { path: "chat", element: <ChatInterface /> },
+          { path: "join-room/:roomName", element: <JoinRoomByLink /> },
+        ],
       },
       { path: "*", element: <NotFound /> },
     ],
