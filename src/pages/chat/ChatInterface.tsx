@@ -89,13 +89,9 @@ export default function ChatInterface() {
 
   async function handleSendMessage(content: string) {
     if (!selectedConversation) return;
-    try {
-      await dispatch(
-        sendMessage({ conversation: selectedConversation, content }),
-      ).unwrap();
-    } catch (error) {
-      console.error("Gửi tin nhắn qua Socket thất bại:", error);
-    }
+    await dispatch(
+      sendMessage({ conversation: selectedConversation, content }),
+    ).unwrap();
   }
 
   async function handleCreateGroup(groupName: string) {

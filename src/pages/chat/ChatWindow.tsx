@@ -4,11 +4,12 @@ import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
 import { formatChatTime } from "../../utils/chatMessage";
+import { useUpload } from "../../hooks/useUpload";
 
 interface ChatWindowProps {
   conversation: Conversation;
   messages: Message[];
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string) => void | Promise<void>;
   onToggleInfo?: () => void;
   isInfoOpen?: boolean;
   roomMembers?: RoomMember[];
@@ -21,6 +22,70 @@ interface ChatWindowProps {
   onLoadMore?: () => Promise<void>;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+}
+
+function getCloudinaryAsset(
+  content: string,
+): { type: "image" | "video" | "raw"; url: string } | null {
+  try {
+    const url = new URL(content.trim());
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "res.cloudinary.com"
+    ) {
+      return null;
+    }
+
+    const type = url.pathname.match(/\/(image|video|raw)\/upload\//)?.[1];
+    if (type !== "image" && type !== "video" && type !== "raw") return null;
+    return { type, url: url.href };
+  } catch {
+    return null;
+  }
+}
+
+function MessageContent({ content }: { content: string }) {
+  const asset = getCloudinaryAsset(content);
+  if (!asset) return content;
+
+  if (asset.type === "image") {
+    return (
+      <a href={asset.url} target="_blank" rel="noreferrer">
+        <img
+          src={asset.url}
+          alt="Ảnh được chia sẻ"
+          className="max-h-80 max-w-full rounded-lg object-contain"
+        />
+      </a>
+    );
+  }
+
+  if (asset.type === "raw") {
+    const fileName = decodeURIComponent(
+      new URL(asset.url).pathname.split("/").pop() ?? "Tải file",
+    );
+    return (
+      <a
+        href={asset.url}
+        target="_blank"
+        rel="noreferrer"
+        className="text-current underline underline-offset-2"
+      >
+        {fileName}
+      </a>
+    );
+  }
+
+  return (
+    <video
+      src={asset.url}
+      controls
+      preload="metadata"
+      className="max-h-80 max-w-full rounded-lg"
+    >
+      Trình duyệt không hỗ trợ phát video.
+    </video>
+  );
 }
 
 export default function ChatWindow({
@@ -43,7 +108,14 @@ export default function ChatWindow({
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
+  const [uploadFeedback, setUploadFeedback] = useState<{
+    message: string;
+    isError: boolean;
+  } | null>(null);
+  const { progress, isUploading, startMultipleUpload } = useUpload();
   const inputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const scrollBeforeLoadRef = useRef<{
     conversationId: string;
@@ -147,12 +219,51 @@ export default function ChatWindow({
     }
   }
   
+  async function sendContent(content: string): Promise<boolean> {
+    try {
+      await onSendMessage(content);
+      return true;
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Không thể gửi tin nhắn.";
+      setUploadFeedback({ message, isError: true });
+      return false;
+    }
+  }
+
   function handleSend() {
-    if (!inputText.trim()) return;
-    onSendMessage(inputText.trim());
+    const content = inputText.trim();
+    if (!content) return;
+    setUploadFeedback(null);
+    void sendContent(content);
     setInputText("");
     setIsEmojiOpen(false);
   }
+
+  async function handleFilesSelected(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length === 0) return;
+
+    setUploadFeedback(null);
+    const result = await startMultipleUpload("chat-attachments", files);
+    if (!result.result) {
+      setUploadFeedback({ message: result.message, isError: true });
+      return;
+    }
+
+    for (const url of result.urls) {
+      if (!(await sendContent(url))) return;
+    }
+
+    setUploadFeedback({
+      message: result.message,
+      isError: result.urls.length < files.length,
+    });
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
@@ -356,7 +467,7 @@ export default function ChatWindow({
               <div key={msg.id} className="flex justify-end items-end gap-2">
                 <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 <div className="max-w-[70%] md:max-w-[60%] bg-[#0068ff] text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs break-words text-base leading-relaxed">
-                  {msg.content}
+                  <MessageContent content={msg.content} />
                 </div>
               </div>
             );
@@ -383,7 +494,7 @@ export default function ChatWindow({
                 )}
                 <div className="flex items-end gap-2">
                   <div className="bg-white text-slate-800 px-4 py-2.5 rounded-2xl rounded-bl-xs border border-slate-100 shadow-2xs break-words text-base leading-relaxed">
-                    {msg.content}
+                    <MessageContent content={msg.content} />
                   </div>
                   <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 </div>
@@ -394,6 +505,21 @@ export default function ChatWindow({
       </div>
 
       <div className="relative bg-white border-t border-slate-200 p-3 shrink-0">
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(event) => void handleFilesSelected(event)}
+        />
+        <input
+          ref={attachmentInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(event) => void handleFilesSelected(event)}
+        />
         <EmojiPickerPopover
           isOpen={isEmojiOpen}
           onClose={() => setIsEmojiOpen(false)}
@@ -415,19 +541,41 @@ export default function ChatWindow({
           </button>
           <button
             type="button"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={isUploading}
             className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-md transition-colors"
             title="Gửi hình ảnh"
+            aria-label="Chọn hình ảnh"
           >
             <Image className="w-5 h-5" />
           </button>
           <button
             type="button"
-            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-md transition-colors"
+            onClick={() => attachmentInputRef.current?.click()}
+            disabled={isUploading}
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-md transition-colors disabled:opacity-50"
             title="Đính kèm tập tin"
+            aria-label="Chọn hình ảnh hoặc video"
           >
             <Paperclip className="w-5 h-5" />
           </button>
         </div>
+
+        {isUploading && (
+          <p className="mb-2 px-1 text-sm text-slate-500" role="status">
+            Đang tải file lên... {progress}%
+          </p>
+        )}
+        {uploadFeedback && (
+          <p
+            className={`mb-2 px-1 text-sm ${
+              uploadFeedback.isError ? "text-rose-600" : "text-emerald-600"
+            }`}
+            role={uploadFeedback.isError ? "alert" : "status"}
+          >
+            {uploadFeedback.message}
+          </p>
+        )}
 
         <div className="flex items-center gap-2">
           <input

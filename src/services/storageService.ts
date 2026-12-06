@@ -1,7 +1,7 @@
 import { UploadLimit } from "../constants/UploadLimit";
 import { convertImageToWebp } from "../utils/storageUtil";
 
-type ResourceType = "image" | "video";
+type ResourceType = "image" | "video" | "raw";
 
 interface UploadResult {
   result: boolean;
@@ -24,9 +24,9 @@ interface PreparedUpload {
 const imageFormatsNotConverted = ["webp", "gif", "svg+xml"];
 let uploadCount = 0;
 
-function getResourceType(file: File): ResourceType | null {
+function getResourceType(file: File): ResourceType {
   const type = file.type.split("/")[0];
-  return type === "image" || type === "video" ? type : null;
+  return type === "image" || type === "video" ? type : "raw";
 }
 
 function getCloudinarySettings() {
@@ -44,11 +44,14 @@ function getCloudinarySettings() {
 
 function validateFile(file: File): string | null {
   const resourceType = getResourceType(file);
-  if (!resourceType) return "Chỉ hỗ trợ hình ảnh và video.";
   if (file.size === 0) return "File không được để trống.";
 
   const limit =
-    resourceType === "image" ? UploadLimit.IMAGE : UploadLimit.VIDEO;
+    resourceType === "image"
+      ? UploadLimit.IMAGE
+      : resourceType === "video"
+        ? UploadLimit.VIDEO
+        : UploadLimit.FILE;
   if (file.size > limit) {
     return `File vượt quá giới hạn ${limit / 1024 / 1024} MB.`;
   }
@@ -56,19 +59,23 @@ function validateFile(file: File): string | null {
   return null;
 }
 
-function makePublicId(fileName: string): string {
+function makePublicId(fileName: string, includeExtension: boolean): string {
   const extensionIndex = fileName.lastIndexOf(".");
   const name =
     extensionIndex > 0 ? fileName.slice(0, extensionIndex) : fileName;
   const safeName = name.replace(/[^a-zA-Z0-9-_]/g, "_") || "upload";
-  return `${safeName}_${Date.now()}_${uploadCount++}`;
+  const extension =
+    includeExtension && extensionIndex > 0
+      ? fileName.slice(extensionIndex + 1).replace(/[^a-zA-Z0-9]/g, "")
+      : "";
+  const publicId = `${safeName}_${Date.now()}_${uploadCount++}`;
+  return extension ? `${publicId}.${extension}` : publicId;
 }
 
 async function prepareUpload(file: File): Promise<PreparedUpload> {
   const resourceType = getResourceType(file);
-  if (!resourceType) throw new Error("Chỉ hỗ trợ hình ảnh và video.");
   const extension = file.type.split("/")[1]?.toLowerCase() ?? "";
-  const publicId = makePublicId(file.name);
+  const publicId = makePublicId(file.name, resourceType === "raw");
 
   if (
     resourceType !== "image" ||
