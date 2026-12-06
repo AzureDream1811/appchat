@@ -127,14 +127,13 @@ React component
   → UI displays the data
 ```
 
-Uploading an image:
+Uploading an attachment:
 
 ```text
 File input
-  → Upload hook
-  → Cloudinary
-  → Image URL
-  → Message sent through WebSocket
+  → useUpload hook
+  → Cloudinary unsigned upload preset
+  → Secure URL returned to the app
 ```
 
 ### Repository boundary
@@ -368,11 +367,20 @@ Create a `.env` file in the project root:
 ```env
 VITE_API_URL=http://localhost:4000
 VITE_WEBSOCKET_URL=ws://localhost:4000
-VITE_CLOUDINARY_CLOUD_NAME=
-VITE_CLOUDINARY_UPLOAD_PRESET=
+VITE_CLOUDINARY_CLOUD_NAME=your_cloud_name
+VITE_CLOUDINARY_UPLOAD_PRESET=appchat_unsigned
 ```
 
 Only public configuration belongs here. Never put API secrets or Cloudinary API secrets in frontend environment variables.
+
+### Cloudinary unsigned uploads
+
+1. In the Cloudinary console, open **Settings → Upload → Upload presets** and create a preset.
+2. Set the preset to **Unsigned**. Restrict its allowed formats and upload size to match the client limits (10 MB per image and 100 MB per video). Configure any folder policy you need.
+3. Set `VITE_CLOUDINARY_CLOUD_NAME` to the Cloudinary cloud name and `VITE_CLOUDINARY_UPLOAD_PRESET` to the preset name in the project-root `.env` file.
+4. Restart `npm run dev`. The app uploads directly to Cloudinary and uses its returned `secure_url`.
+
+The cloud name and unsigned preset name are public client configuration. Do not add a Cloudinary API secret or signing key to `.env` or browser code. An unsigned preset can be used by anyone who obtains its name, so restrict its formats, size, folder, and Cloudinary usage limits.
 
 ## Local development
 
