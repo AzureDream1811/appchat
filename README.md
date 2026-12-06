@@ -108,31 +108,32 @@ Sending a message:
 
 ```text
 Chat component
-  → Redux action
-  → WebSocket middleware
+  → Redux thunk (optimistic state update)
+  → chatService
   → WebSocket server
-  → Redux state update
-  → UI displays message
+  → WebSocket middleware handles incoming messages
+  → Redux state
+  → UI displays the message
 ```
 
-Loading user data:
+Loading conversations and message history:
 
 ```text
 React component
-  → Axios service
-  → External API server
+  → Redux thunk
+  → WebSocket service
+  → WebSocket server
   → Redux state
-  → UI displays data
+  → UI displays the data
 ```
 
-Uploading an image:
+Uploading an attachment:
 
 ```text
 File input
-  → Upload hook
-  → Cloudinary
-  → Image URL
-  → Message sent through WebSocket
+  → useUpload hook
+  → Cloudinary unsigned upload preset
+  → Secure URL returned to the app
 ```
 
 ### Repository boundary
@@ -366,11 +367,20 @@ Create a `.env` file in the project root:
 ```env
 VITE_API_URL=http://localhost:4000
 VITE_WEBSOCKET_URL=ws://localhost:4000
-VITE_CLOUDINARY_CLOUD_NAME=
-VITE_CLOUDINARY_UPLOAD_PRESET=
+VITE_CLOUDINARY_CLOUD_NAME=your_cloud_name
+VITE_CLOUDINARY_UPLOAD_PRESET=appchat_unsigned
 ```
 
 Only public configuration belongs here. Never put API secrets or Cloudinary API secrets in frontend environment variables.
+
+### Cloudinary unsigned uploads
+
+1. In the Cloudinary console, open **Settings → Upload → Upload presets** and create a preset.
+2. Set the preset to **Unsigned** and set its upload size limit to 100 MB. Images are limited to 10 MB in the app; videos and other files are limited to 100 MB. To accept arbitrary file types, don't restrict **Allowed formats**; otherwise, include every file type you want to send.
+3. Set `VITE_CLOUDINARY_CLOUD_NAME` to the Cloudinary cloud name and `VITE_CLOUDINARY_UPLOAD_PRESET` to the preset name in the project-root `.env` file.
+4. Restart `npm run dev`. The app uploads directly to Cloudinary and uses its returned `secure_url`.
+
+The cloud name and unsigned preset name are public client configuration. Do not add a Cloudinary API secret or signing key to `.env` or browser code. An unsigned preset can be used by anyone who obtains its name, so restrict its size, folder, and Cloudinary usage limits.
 
 ## Local development
 

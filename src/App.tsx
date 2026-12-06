@@ -19,17 +19,12 @@ export default function App() {
       },
     });
 
-    const unsubscribe = socket.subscribe((response) => {
-      console.log("WS IN:", response);
-    });
-
     if (!bootstrapStarted.current) {
       bootstrapStarted.current = true;
       void bootstrap();
     }
 
     return () => {
-      unsubscribe();
       socket.setSessionCallbacks({});
     };
 

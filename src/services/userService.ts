@@ -8,6 +8,6 @@ export async function checkUserExist(username: string): Promise<boolean> {
   return response.status;
 }
 
-export async function getUserList(): Promise<UserList> {
-  return await socket.request<UserList>("GET_USER_LIST");
+export function getUserList(): Promise<UserList> {
+  return socket.request<UserList>("GET_USER_LIST");
 }

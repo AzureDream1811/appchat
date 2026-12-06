@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { X, Users, LogIn, Sparkles } from "lucide-react";
 
 interface CreateGroupModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onCreateGroup: (groupName: string) => void;
   onJoinGroup: (groupName: string) => void;
@@ -10,7 +9,6 @@ interface CreateGroupModalProps {
 }
 
 export default function CreateGroupModal({
-  isOpen,
   onClose,
   onCreateGroup,
   onJoinGroup,
@@ -24,21 +22,9 @@ export default function CreateGroupModal({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
-    if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown);
-    }
+    window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setGroupName("");
-      setError("");
-      setTab("create");
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  }, [onClose]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

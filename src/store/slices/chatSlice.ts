@@ -1,6 +1,12 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Conversation, Message, RoomMember } from "../../types/chat";
 import { clearSession, setSession } from "./authSlice";
+import {
+  enterRoom,
+  leaveRoom,
+  loadConversations,
+  loadMoreMessages,
+} from "../chatThunks";
 
 interface ConversationPagination {
   page: number;
@@ -15,7 +21,10 @@ interface ChatState {
   roomMembers: Record<string, RoomMember[]>;
   roomOwners: Record<string, string>;
   pagination: Record<string, ConversationPagination>;
-  isLoadingMore: boolean;
+  loadingMore: Record<string, boolean>;
+  isCreatingRoom: boolean;
+  isJoiningRoom: boolean;
+  isLeavingRoom: boolean;
 }
 
 interface HistoryLoadedPayload {
@@ -41,43 +50,47 @@ const initialState: ChatState = {
   roomMembers: {},
   roomOwners: {},
   pagination: {},
-  isLoadingMore: false,
+  loadingMore: {},
+  isCreatingRoom: false,
+  isJoiningRoom: false,
+  isLeavingRoom: false,
 };
+
+function mergeConversations(state: ChatState, conversations: Conversation[]) {
+  const loadedIds = new Set(conversations.map((conversation) => conversation.id));
+  const conversationsWithMessages = state.conversations.filter(
+    (conversation) =>
+      !loadedIds.has(conversation.id) &&
+      ((state.messages[conversation.id]?.length ?? 0) > 0 ||
+        state.pagination[conversation.id] !== undefined),
+  );
+  state.conversations = [
+    ...conversations.map((conversation) => {
+      const existing = state.conversations.find(
+        (item) => item.id === conversation.id,
+      );
+      return existing
+        ? {
+            ...conversation,
+            lastMessage: existing.lastMessage || conversation.lastMessage,
+            lastMessageTime:
+              existing.lastMessageTime || conversation.lastMessageTime,
+            unreadCount: existing.unreadCount ?? conversation.unreadCount,
+          }
+        : conversation;
+    }),
+    ...conversationsWithMessages,
+  ];
+
+  if (!state.conversations.some((item) => item.id === state.selectedId)) {
+    state.selectedId = null;
+  }
+}
 
 const chatSlice = createSlice({
   name: "chat",
   initialState,
   reducers: {
-    conversationsLoaded(state, action: PayloadAction<Conversation[]>) {
-      const loadedIds = new Set(action.payload.map((conversation) => conversation.id));
-      const conversationsWithMessages = state.conversations.filter(
-        (conversation) =>
-          !loadedIds.has(conversation.id) &&
-          ((state.messages[conversation.id]?.length ?? 0) > 0 ||
-            state.pagination[conversation.id] !== undefined),
-      );
-      state.conversations = [
-        ...action.payload.map((conversation) => {
-          const existing = state.conversations.find(
-            (item) => item.id === conversation.id,
-          );
-          return existing
-            ? {
-                ...conversation,
-                lastMessage: existing.lastMessage || conversation.lastMessage,
-                lastMessageTime:
-                  existing.lastMessageTime || conversation.lastMessageTime,
-                unreadCount: existing.unreadCount ?? conversation.unreadCount,
-              }
-            : conversation;
-        }),
-        ...conversationsWithMessages,
-      ];
-
-      if (!state.conversations.some((item) => item.id === state.selectedId)) {
-        state.selectedId = null;
-      }
-    },
     conversationUpserted(state, action: PayloadAction<Conversation>) {
       const existing = state.conversations.findIndex(
         (conversation) => conversation.id === action.payload.id,
@@ -97,17 +110,6 @@ const chatSlice = createSlice({
         (conversation) => conversation.id === action.payload,
       );
       if (selected) selected.unreadCount = 0;
-    },
-    conversationRemoved(state, action: PayloadAction<string>) {
-      const conversationId = action.payload;
-      state.conversations = state.conversations.filter(
-        (conversation) => conversation.id !== conversationId,
-      );
-      delete state.messages[conversationId];
-      delete state.roomMembers[conversationId];
-      delete state.roomOwners[conversationId];
-      delete state.pagination[conversationId];
-      if (state.selectedId === conversationId) state.selectedId = null;
     },
     historyLoaded(state, action: PayloadAction<HistoryLoadedPayload>) {
       const { conversationId, messages, page, hasMore, roomMembers, roomOwner } = action.payload;
@@ -171,12 +173,6 @@ const chatSlice = createSlice({
         conversation.lastMessageTime = latestMessage?.createdAt ?? "";
       }
     },
-    loadMoreStarted(state) {
-      state.isLoadingMore = true;
-    },
-    loadMoreFinished(state) {
-      state.isLoadingMore = false;
-    },
   },
   extraReducers: (builder) => {
     builder.addCase(clearSession, () => initialState);
@@ -186,17 +182,68 @@ const chatSlice = createSlice({
       }
       state.owner = action.payload.user;
     });
+
+    builder
+      .addCase(loadConversations.fulfilled, (state, action) => {
+        mergeConversations(state, action.payload);
+      })
+      .addCase(loadMoreMessages.pending, (state, action) => {
+        state.loadingMore[action.meta.arg] = true;
+      })
+      .addCase(loadMoreMessages.fulfilled, (state, action) => {
+        state.loadingMore[action.meta.arg] = false;
+      })
+      .addCase(loadMoreMessages.rejected, (state, action) => {
+        state.loadingMore[action.meta.arg] = false;
+      })
+      .addCase(enterRoom.pending, (state, action) => {
+        if (action.meta.arg.operation === "create") {
+          state.isCreatingRoom = true;
+        } else {
+          state.isJoiningRoom = true;
+        }
+      })
+      .addCase(enterRoom.fulfilled, (state, action) => {
+        if (action.meta.arg.operation === "create") {
+          state.isCreatingRoom = false;
+        } else {
+          state.isJoiningRoom = false;
+        }
+      })
+      .addCase(enterRoom.rejected, (state, action) => {
+        if (action.meta.arg.operation === "create") {
+          state.isCreatingRoom = false;
+        } else {
+          state.isJoiningRoom = false;
+        }
+      })
+      .addCase(leaveRoom.pending, (state) => {
+        state.isLeavingRoom = true;
+      })
+      .addCase(leaveRoom.fulfilled, (state, action) => {
+        state.isLeavingRoom = false;
+        const conversationId = action.payload;
+        if (!conversationId) return;
+        state.conversations = state.conversations.filter(
+          (conversation) => conversation.id !== conversationId,
+        );
+        delete state.messages[conversationId];
+        delete state.roomMembers[conversationId];
+        delete state.roomOwners[conversationId];
+        delete state.pagination[conversationId];
+        delete state.loadingMore[conversationId];
+        if (state.selectedId === conversationId) state.selectedId = null;
+      })
+      .addCase(leaveRoom.rejected, (state) => {
+        state.isLeavingRoom = false;
+      });
   },
 });
 
 export const {
-  conversationRemoved,
   conversationSelected,
   conversationUpserted,
-  conversationsLoaded,
   historyLoaded,
-  loadMoreFinished,
-  loadMoreStarted,
   messageAdded,
   messageRemoved,
 } = chatSlice.actions;
