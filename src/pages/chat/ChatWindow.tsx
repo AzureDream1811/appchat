@@ -1,9 +1,11 @@
-import { useState, useRef, useLayoutEffect } from "react";
-import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2 } from "lucide-react";
+import { useMemo, useState, useRef, useEffect, useLayoutEffect } from "react";
+import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
+import ImageLightboxModal from "./ImageLightboxModal";
 import { formatChatTime } from "../../utils/chatMessage";
+import { downloadMediaAsset, getCloudinaryAsset, type MediaAsset } from "../../utils/mediaAsset";
 import { useUpload } from "../../hooks/useUpload";
 
 interface ChatWindowProps {
@@ -24,55 +26,53 @@ interface ChatWindowProps {
   isLoadingMore?: boolean;
 }
 
-function getCloudinaryAsset(
-  content: string,
-): { type: "image" | "video" | "raw"; url: string } | null {
-  try {
-    const url = new URL(content.trim());
-    if (
-      url.protocol !== "https:" ||
-      url.hostname !== "res.cloudinary.com"
-    ) {
-      return null;
-    }
-
-    const type = url.pathname.match(/\/(image|video|raw)\/upload\//)?.[1];
-    if (type !== "image" && type !== "video" && type !== "raw") return null;
-    return { type, url: url.href };
-  } catch {
-    return null;
-  }
-}
-
-function MessageContent({ content }: { content: string }) {
+function MessageContent({
+  content,
+  isMe,
+  onOpenImage,
+}: {
+  content: string;
+  isMe: boolean;
+  onOpenImage?: (url: string) => void;
+}) {
   const asset = getCloudinaryAsset(content);
   if (!asset) return content;
 
   if (asset.type === "image") {
     return (
-      <a href={asset.url} target="_blank" rel="noreferrer">
+      <button
+        type="button"
+        onClick={() => onOpenImage?.(asset.url)}
+        className="block cursor-zoom-in overflow-hidden rounded-lg"
+        title="Nhấn để phóng to ảnh"
+      >
         <img
           src={asset.url}
-          alt="Ảnh được chia sẻ"
-          className="max-h-80 max-w-full rounded-lg object-contain"
+          alt={asset.fileName}
+          className="max-h-80 max-w-full rounded-lg object-contain transition-opacity hover:opacity-95"
         />
-      </a>
+      </button>
     );
   }
 
   if (asset.type === "raw") {
-    const fileName = decodeURIComponent(
-      new URL(asset.url).pathname.split("/").pop() ?? "Tải file",
-    );
     return (
-      <a
-        href={asset.url}
-        target="_blank"
-        rel="noreferrer"
-        className="text-current underline underline-offset-2"
+      <button
+        type="button"
+        onClick={() => void downloadMediaAsset(asset.url, asset.fileName)}
+        className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors ${
+          isMe
+            ? "bg-white/15 text-white hover:bg-white/25"
+            : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+        }`}
+        title="Nhấn để tải tệp"
       >
-        {fileName}
-      </a>
+        <FileText className="h-4 w-4 shrink-0" />
+        <span className="max-w-52 truncate underline underline-offset-2">
+          {asset.fileName}
+        </span>
+        <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
+      </button>
     );
   }
 
@@ -108,11 +108,37 @@ export default function ChatWindow({
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{
     message: string;
     isError: boolean;
   } | null>(null);
   const { progress, isUploading, startMultipleUpload } = useUpload();
+
+  const { conversationImages, conversationVideos, conversationFiles } = useMemo(() => {
+    const images: MediaAsset[] = [];
+    const videos: MediaAsset[] = [];
+    const files: MediaAsset[] = [];
+
+    for (const msg of messages) {
+      const asset = getCloudinaryAsset(msg.content);
+      if (!asset) continue;
+      if (asset.type === "image") images.push(asset);
+      else if (asset.type === "video") videos.push(asset);
+      else files.push(asset);
+    }
+
+    return {
+      conversationImages: images,
+      conversationVideos: videos,
+      conversationFiles: files,
+    };
+  }, [messages]);
+
+  function openImageByUrl(url: string) {
+    const index = conversationImages.findIndex((item) => item.url === url);
+    if (index !== -1) setLightboxIndex(index);
+  }
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -123,6 +149,7 @@ export default function ChatWindow({
     top: number;
   } | null>(null);
   const loadingMoreRef = useRef(false);
+  const autoLoadPausedRef = useRef(false);
   const initialScrollDoneRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
@@ -149,7 +176,7 @@ export default function ChatWindow({
     container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [conversation.id, messages]);
 
-  async function handleLoadMore() {
+  async function handleLoadMore(isAutomatic = false) {
     const container = messagesContainerRef.current;
     if (
       !container ||
@@ -161,6 +188,7 @@ export default function ChatWindow({
       return;
     }
 
+    if (!isAutomatic) autoLoadPausedRef.current = false;
     loadingMoreRef.current = true;
     scrollBeforeLoadRef.current = {
       conversationId: conversation.id,
@@ -170,8 +198,10 @@ export default function ChatWindow({
 
     try {
       await onLoadMore();
+      autoLoadPausedRef.current = false;
     } catch (error) {
       console.error("Không thể tải thêm tin nhắn cũ:", error);
+      autoLoadPausedRef.current = true;
       scrollBeforeLoadRef.current = null;
     } finally {
       loadingMoreRef.current = false;
@@ -191,6 +221,19 @@ export default function ChatWindow({
       });
     }
   }
+
+  useEffect(() => {
+    if (
+      !hasMore ||
+      isLoadingMore ||
+      loadingMoreRef.current ||
+      autoLoadPausedRef.current
+    ) {
+      return;
+    }
+
+    void handleLoadMore(true);
+  }, [hasMore, isLoadingMore, messages.length, handleLoadMore]);
 
   function handleMessagesScroll() {
     const container = messagesContainerRef.current;
@@ -312,7 +355,11 @@ export default function ChatWindow({
           <button
             type="button"
             onClick={onToggleInfo}
-            className="p-2 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors"
+            className={`p-2 rounded-lg transition-colors ${
+              isInfoOpen
+                ? "text-[#0068ff] bg-blue-50"
+                : "text-slate-600 hover:text-blue-600 hover:bg-slate-100"
+            }`}
             title="Thông tin hội thoại"
           >
             <Info className="w-5 h-5" />
@@ -320,12 +367,18 @@ export default function ChatWindow({
         </div>
       </div>
 
-      {isInfoOpen && conversation.type === "group" && (
+      {isInfoOpen && (
         <aside className="absolute right-0 top-0 bottom-0 z-30 flex w-80 flex-col border-l border-slate-200 bg-white shadow-xl">
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-4">
             <div>
-              <h3 className="font-bold text-slate-800">Thông tin phòng</h3>
-              <p className="text-xs text-slate-500">{roomMembers.length} thành viên</p>
+              <h3 className="font-bold text-slate-800">
+                {conversation.type === "group" ? "Thông tin phòng" : "Thông tin hội thoại"}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {conversation.type === "group"
+                  ? `${roomMembers.length} thành viên`
+                  : conversation.name}
+              </p>
             </div>
             <button
               type="button"
@@ -337,104 +390,221 @@ export default function ChatWindow({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            <p className="mb-3 text-sm font-semibold text-slate-700">
-              Thành viên hiện tại
-            </p>
-            {roomMembers.length === 0 ? (
-              <p className="text-sm text-slate-400">Không có thành viên.</p>
-            ) : (
-              <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-                {roomMembers.map((member) => {
-                  const isOwner =
-                    Boolean(roomOwner) &&
-                    member.name.toLowerCase() === roomOwner?.toLowerCase();
-                  const isCurrentUser =
-                    Boolean(currentUsername) &&
-                    member.name.toLowerCase() === currentUsername?.toLowerCase();
+          <div className="flex-1 overflow-y-auto p-4 space-y-5">
+            {conversation.type === "group" ? (
+              <>
+                <div>
+                  <p className="mb-3 text-sm font-semibold text-slate-700">
+                    Thành viên hiện tại
+                  </p>
+                  {roomMembers.length === 0 ? (
+                    <p className="text-sm text-slate-400">Không có thành viên.</p>
+                  ) : (
+                    <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
+                      {roomMembers.map((member) => {
+                        const isOwner =
+                          Boolean(roomOwner) &&
+                          member.name.toLowerCase() === roomOwner?.toLowerCase();
+                        const isCurrentUser =
+                          Boolean(currentUsername) &&
+                          member.name.toLowerCase() === currentUsername?.toLowerCase();
 
-                  return (
-                    <div
-                      key={`${member.id}-${member.name}`}
-                      className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-slate-50"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
-                          {member.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span className="truncate text-sm font-medium text-slate-700">
-                          {member.name}
-                          {isCurrentUser && (
-                            <span className="ml-1 text-xs font-normal text-slate-400">
-                              (Bạn)
-                            </span>
-                          )}
-                        </span>
-                      </div>
+                        return (
+                          <div
+                            key={`${member.id}-${member.name}`}
+                            className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-slate-50"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">
+                                {member.name.charAt(0).toUpperCase()}
+                              </div>
+                              <span className="truncate text-sm font-medium text-slate-700">
+                                {member.name}
+                                {isCurrentUser && (
+                                  <span className="ml-1 text-xs font-normal text-slate-400">
+                                    (Bạn)
+                                  </span>
+                                )}
+                              </span>
+                            </div>
 
-                      {isOwner && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200/80">
-                          <Crown className="h-3 w-3" />
-                          Trưởng nhóm
-                        </span>
-                      )}
+                            {isOwner && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                                <Crown className="h-3 w-3" />
+                                Trưởng nhóm
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  )}
+                </div>
+
+                <div className="border-t border-slate-200 pt-4">
+                  <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                    <Link2 className="h-4 w-4 text-[#0068ff]" />
+                    <span>Link tham gia nhóm</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                    <p
+                      className="flex-1 truncate text-xs text-slate-600 select-text"
+                      title={inviteLink}
+                    >
+                      {inviteLink}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInviteLink()}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        isCopiedLink
+                          ? "bg-emerald-500 text-white"
+                          : "bg-[#0068ff] text-white hover:bg-blue-700"
+                      }`}
+                      title="Sao chép link mời"
+                    >
+                      {isCopiedLink ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Đã chép
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Sao chép
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                <img
+                  src={conversation.avatar}
+                  alt={conversation.name}
+                  className="h-12 w-12 shrink-0 rounded-full border border-slate-200 bg-white object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-800">
+                    {conversation.name}
+                  </p>
+                  <p className="text-xs text-slate-500">Trò chuyện 1-1</p>
+                </div>
               </div>
             )}
 
-            <div className="mt-5 border-t border-slate-200 pt-4">
-              <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-                <Link2 className="h-4 w-4 text-[#0068ff]" />
-                <span>Link tham gia nhóm</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                <p
-                  className="flex-1 truncate text-xs text-slate-600 select-text"
-                  title={inviteLink}
-                >
-                  {inviteLink}
+            <div className="border-t border-slate-200 pt-4">
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-700">
+                  Ảnh & Video
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyInviteLink()}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    isCopiedLink
-                      ? "bg-emerald-500 text-white"
-                      : "bg-[#0068ff] text-white hover:bg-blue-700"
-                  }`}
-                  title="Sao chép link mời"
-                >
-                  {isCopiedLink ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      Đã chép
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Sao chép
-                    </>
-                  )}
-                </button>
+                <span className="text-xs text-slate-400">
+                  {conversationImages.length + conversationVideos.length}
+                </span>
               </div>
+
+              {conversationImages.length === 0 && conversationVideos.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl bg-slate-50 py-5 text-center">
+                  <ImageOff className="mb-1.5 h-6 w-6 text-slate-400" />
+                  <p className="text-xs text-slate-400">Chưa có ảnh hoặc video nào.</p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {conversationImages.length > 0 && (
+                    <div className="grid max-h-48 grid-cols-3 gap-1.5 overflow-y-auto pr-0.5">
+                      {[...conversationImages].reverse().map((img, revIdx) => {
+                        const actualIndex = conversationImages.length - 1 - revIdx;
+                        return (
+                          <button
+                            key={`${img.url}-${actualIndex}`}
+                            type="button"
+                            onClick={() => setLightboxIndex(actualIndex)}
+                            className="aspect-square overflow-hidden rounded-lg border border-slate-100 bg-slate-100 transition-opacity hover:opacity-85 cursor-zoom-in"
+                            title={img.fileName}
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.fileName}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {conversationVideos.length > 0 && (
+                    <div className="space-y-1.5">
+                      {[...conversationVideos].reverse().map((video, idx) => (
+                        <a
+                          key={`${video.url}-${idx}`}
+                          href={video.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          <span className="truncate">🎬 {video.fileName}</span>
+                          <span className="shrink-0 text-[#0068ff]">Mở</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="mt-5 border-t border-slate-200 pt-4">
-              <button
-                type="button"
-                onClick={onLeaveRoom}
-                disabled={!canLeaveRoom || isLeavingRoom}
-                className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isLeavingRoom
-                  ? "Đang rời phòng..."
-                  : canLeaveRoom
-                    ? "Rời phòng"
-                    : "Chủ phòng không thể rời"}
-              </button>
+            <div className="border-t border-slate-200 pt-4">
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-sm font-semibold text-slate-700">
+                  Tệp đã gửi
+                </p>
+                <span className="text-xs text-slate-400">
+                  {conversationFiles.length}
+                </span>
+              </div>
+
+              {conversationFiles.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 py-3 text-center text-xs text-slate-400">
+                  Chưa có tệp nào.
+                </p>
+              ) : (
+                <div className="max-h-40 space-y-1.5 overflow-y-auto pr-0.5">
+                  {[...conversationFiles].reverse().map((file, idx) => (
+                    <button
+                      key={`${file.url}-${idx}`}
+                      type="button"
+                      onClick={() => void downloadMediaAsset(file.url, file.fileName)}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                      title={`Tải xuống ${file.fileName}`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <FileText className="h-4 w-4 shrink-0 text-[#0068ff]" />
+                        <span className="truncate">{file.fileName}</span>
+                      </span>
+                      <Download className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {conversation.type === "group" && (
+              <div className="border-t border-slate-200 pt-4">
+                <button
+                  type="button"
+                  onClick={onLeaveRoom}
+                  disabled={!canLeaveRoom || isLeavingRoom}
+                  className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isLeavingRoom
+                    ? "Đang rời phòng..."
+                    : canLeaveRoom
+                      ? "Rời phòng"
+                      : "Chủ phòng không thể rời"}
+                </button>
+              </div>
+            )}
           </div>
         </aside>
       )}
@@ -467,7 +637,11 @@ export default function ChatWindow({
               <div key={msg.id} className="flex justify-end items-end gap-2">
                 <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 <div className="max-w-[70%] md:max-w-[60%] bg-[#0068ff] text-white px-4 py-2.5 rounded-2xl rounded-br-xs shadow-xs break-words text-base leading-relaxed">
-                  <MessageContent content={msg.content} />
+                  <MessageContent
+                    content={msg.content}
+                    isMe={true}
+                    onOpenImage={openImageByUrl}
+                  />
                 </div>
               </div>
             );
@@ -494,7 +668,11 @@ export default function ChatWindow({
                 )}
                 <div className="flex items-end gap-2">
                   <div className="bg-white text-slate-800 px-4 py-2.5 rounded-2xl rounded-bl-xs border border-slate-100 shadow-2xs break-words text-base leading-relaxed">
-                    <MessageContent content={msg.content} />
+                    <MessageContent
+                      content={msg.content}
+                      isMe={false}
+                      onOpenImage={openImageByUrl}
+                    />
                   </div>
                   <span className="text-[11px] text-slate-400 mb-1">{formatChatTime(msg.createdAt)}</span>
                 </div>
@@ -599,6 +777,14 @@ export default function ChatWindow({
           </button>
         </div>
       </div>
+
+      <ImageLightboxModal
+        images={conversationImages}
+        activeIndex={lightboxIndex}
+        conversationName={conversation.name}
+        onChangeIndex={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+      />
 
     </div>
   );
