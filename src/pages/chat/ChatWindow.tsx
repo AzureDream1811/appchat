@@ -272,11 +272,11 @@ export default function ChatWindow({
     }
   }
   return (
-    <div className="relative flex-1 h-full flex flex-col bg-[#eef0f3] overflow-hidden">
+    <div className="relative flex-1 min-w-0 h-full flex flex-col bg-[#eef0f3] overflow-hidden">
 
-      <div className="h-16 bg-white border-b border-slate-200 px-5 flex items-center justify-between shrink-0 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="relative">
+      <div className="h-16 bg-white border-b border-slate-200 px-5 flex items-center justify-between gap-3 shrink-0 shadow-2xs">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="relative shrink-0">
             <img
               src={conversation.avatar}
               alt={conversation.name}
@@ -286,9 +286,9 @@ export default function ChatWindow({
               <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
             )}
           </div>
-          <div>
-            <h3 className="font-bold text-slate-800 text-base">{conversation.name}</h3>
-            <p className="text-[13px] text-slate-600">
+          <div className="min-w-0">
+            <h3 className="truncate font-bold text-slate-800 text-base">{conversation.name}</h3>
+            <p className="truncate text-[13px] text-slate-600">
               {conversation.type === "group" ? "Nhóm trò chuyện" : conversation.isOnline ? "Đang hoạt động" : "Truy cập gần đây"}
             </p>
           </div>

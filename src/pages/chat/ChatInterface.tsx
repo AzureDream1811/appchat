@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CheckSquare } from "lucide-react";
 import Header from "../common/Header";
 import SideBar from "./SideBar";
 import ChatWindow from "./ChatWindow";
 import EmptyChat from "./EmptyChat";
 import CreateGroupModal from "./CreateGroupModal";
+import ContactsView from "./ContactsView";
+import UserProfileModal from "./UserProfileModal";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { clearSession } from "../../store/slices/authSlice";
 import { conversationUpserted } from "../../store/slices/chatSlice";
+import { socket } from "../../services/socket";
 import {
   enterRoom,
   leaveRoom,
@@ -24,6 +30,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 export default function ChatInterface() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
   const {
     conversations,
@@ -43,6 +50,7 @@ export default function ChatInterface() {
   const [activeTab, setActiveTab] = useState("messages");
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isRoomInfoOpen, setIsRoomInfoOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -145,11 +153,39 @@ export default function ChatInterface() {
     }
   }
 
+  function handleLogout() {
+    if (!window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) return;
+    setIsProfileOpen(false);
+    void socket
+      .request<string>("LOGOUT")
+      .then(() => {
+        dispatch(clearSession());
+        navigate("/login");
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        dispatch(clearSession());
+        navigate("/login");
+      });
+  }
+
+  function handleOpenFromContacts(conversationId: string) {
+    setActiveTab("messages");
+    void handleSelectConversation(conversationId);
+  }
+
+  function handleStartDirectFromContacts(username: string) {
+    setActiveTab("messages");
+    handleStartDirectChat(username);
+  }
+
   const currentMessages = selectedId ? messages[selectedId] ?? [] : [];
   const currentPagination = selectedId ? pagination[selectedId] : undefined;
   const currentRoomMembers = selectedId ? roomMembers[selectedId] ?? [] : [];
   const currentRoomOwner = selectedId ? roomOwners[selectedId] : undefined;
   const isLoadingMore = selectedId ? loadingMore[selectedId] ?? false : false;
+  const directCount = conversations.filter((c) => c.type === "direct").length;
+  const groupCount = conversations.filter((c) => c.type === "group").length;
   const canLeaveRoom =
     !currentRoomOwner ||
     !user ||
@@ -157,47 +193,91 @@ export default function ChatInterface() {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-white select-none">
-      <Header activeTab={activeTab} onTabChange={setActiveTab} />
-
-      <SideBar
-        conversations={conversations}
-        selectedId={selectedId}
-        onSelectConversation={handleSelectConversation}
-        onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
-        onStartDirectChat={handleStartDirectChat}
-        onJoinRoom={handleJoinGroup}
+      <Header
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onLogout={handleLogout}
       />
 
-      {selectedConversation ? (
-        <ChatWindow
-          key={selectedConversation.id}
-          conversation={selectedConversation}
-          messages={currentMessages}
-          onSendMessage={handleSendMessage}
-          onToggleInfo={() => {
-            if (selectedConversation.type === "group") {
-              setIsRoomInfoOpen((previous) => !previous);
-            }
-          }}
-          isInfoOpen={isRoomInfoOpen}
-          roomMembers={currentRoomMembers}
-          roomOwner={currentRoomOwner}
-          currentUsername={user ?? undefined}
-          onCloseInfo={() => setIsRoomInfoOpen(false)}
-          onLeaveRoom={handleLeaveRoom}
-          isLeavingRoom={isLeavingRoom}
-          canLeaveRoom={canLeaveRoom}
-          onLoadMore={() =>
-            selectedId
-              ? dispatch(loadMoreMessages(selectedId)).unwrap()
-              : Promise.resolve()
-          }
-          hasMore={currentPagination?.hasMore ?? false}
-          isLoadingMore={isLoadingMore}
+      {activeTab === "contacts" ? (
+        <ContactsView
+          conversations={conversations}
+          onOpenConversation={handleOpenFromContacts}
+          onStartDirectChat={handleStartDirectFromContacts}
+          onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         />
+      ) : activeTab === "todos" ? (
+        <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 p-6 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100/70 text-[#0068ff]">
+            <CheckSquare className="h-8 w-8" />
+          </div>
+          <h3 className="text-lg font-bold text-slate-800">
+            Quản lý Công việc
+          </h3>
+          <p className="mt-1 max-w-sm text-sm text-slate-500">
+            Tính năng giao việc và nhắc hẹn trong nhóm đang được phát triển.
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveTab("messages")}
+            className="mt-5 rounded-xl bg-[#0068ff] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
+          >
+            Quay lại Tin nhắn
+          </button>
+        </div>
       ) : (
-        <EmptyChat />
+        <>
+          <SideBar
+            conversations={conversations}
+            selectedId={selectedId}
+            onSelectConversation={handleSelectConversation}
+            onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
+            onStartDirectChat={handleStartDirectChat}
+            onJoinRoom={handleJoinGroup}
+          />
+
+          {selectedConversation ? (
+            <ChatWindow
+              key={selectedConversation.id}
+              conversation={selectedConversation}
+              messages={currentMessages}
+              onSendMessage={handleSendMessage}
+              onToggleInfo={() => {
+                if (selectedConversation.type === "group") {
+                  setIsRoomInfoOpen((previous) => !previous);
+                }
+              }}
+              isInfoOpen={isRoomInfoOpen}
+              roomMembers={currentRoomMembers}
+              roomOwner={currentRoomOwner}
+              currentUsername={user ?? undefined}
+              onCloseInfo={() => setIsRoomInfoOpen(false)}
+              onLeaveRoom={handleLeaveRoom}
+              isLeavingRoom={isLeavingRoom}
+              canLeaveRoom={canLeaveRoom}
+              onLoadMore={() =>
+                selectedId
+                  ? dispatch(loadMoreMessages(selectedId)).unwrap()
+                  : Promise.resolve()
+              }
+              hasMore={currentPagination?.hasMore ?? false}
+              isLoadingMore={isLoadingMore}
+            />
+          ) : (
+            <EmptyChat />
+          )}
+        </>
       )}
+
+      <UserProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        username={user ?? "Người dùng"}
+        directCount={directCount}
+        groupCount={groupCount}
+        onLogout={handleLogout}
+      />
 
       {isCreateGroupOpen && (
         <CreateGroupModal

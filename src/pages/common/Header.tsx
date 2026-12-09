@@ -8,10 +8,17 @@ import { socket } from "../../services/socket";
 interface SidebarNavProps {
   activeTab?: string;
   onTabChange?: (tab: string) => void;
+  onOpenProfile?: () => void;
+  onLogout?: () => void;
 }
 
 
-export default function SidebarNav({ activeTab = "messages", onTabChange }: SidebarNavProps) {
+export default function SidebarNav({
+  activeTab = "messages",
+  onTabChange,
+  onOpenProfile,
+  onLogout,
+}: SidebarNavProps) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
@@ -21,6 +28,10 @@ export default function SidebarNav({ activeTab = "messages", onTabChange }: Side
   const firstLetter = username.charAt(0).toUpperCase();
 
   function handleLogout() {
+    if (onLogout) {
+      onLogout();
+      return;
+    }
     if (window.confirm("Bạn có chắc chắn muốn đăng xuất không?")) {
       void socket.request<string>("LOGOUT")
         .then(() => {
@@ -39,15 +50,17 @@ export default function SidebarNav({ activeTab = "messages", onTabChange }: Side
     <aside className="w-16 h-full bg-[#0068ff] flex flex-col items-center justify-between py-4 text-white shrink-0 select-none">
       
       <div className="flex flex-col items-center gap-6">
-        <div 
+        <button
+          type="button"
+          onClick={onOpenProfile}
           className="relative group cursor-pointer"
-          title={`Tài khoản: ${username}`}
+          title={`Tài khoản: ${username} (Nhấn để xem hồ sơ)`}
         >
           <div className="w-11 h-11 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center font-bold text-lg hover:scale-105 transition-transform shadow-md">
             {firstLetter}
           </div>
           <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-[#0068ff] rounded-full"></span>
-        </div>
+        </button>
 
         <nav className="flex flex-col gap-3">
           <button
@@ -94,8 +107,9 @@ export default function SidebarNav({ activeTab = "messages", onTabChange }: Side
       <div className="flex flex-col gap-3">
         <button
           type="button"
+          onClick={onOpenProfile}
           className="w-11 h-11 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-          title="Cài đặt"
+          title="Thông tin tài khoản"
         >
           <Settings className="w-5 h-5" />
         </button>
