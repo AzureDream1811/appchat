@@ -243,11 +243,7 @@ export default function ChatInterface() {
               conversation={selectedConversation}
               messages={currentMessages}
               onSendMessage={handleSendMessage}
-              onToggleInfo={() => {
-                if (selectedConversation.type === "group") {
-                  setIsRoomInfoOpen((previous) => !previous);
-                }
-              }}
+              onToggleInfo={() => setIsRoomInfoOpen((previous) => !previous)}
               isInfoOpen={isRoomInfoOpen}
               roomMembers={currentRoomMembers}
               roomOwner={currentRoomOwner}
