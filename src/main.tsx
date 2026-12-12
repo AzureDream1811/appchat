@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { Toaster } from "sonner";
 import "./index.css";
 import App from "./App";
 import Home from "./pages/Home";
@@ -43,6 +44,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <Provider store={store}>
       <RouterProvider router={router} />
+      <Toaster position="top-right" richColors closeButton />
     </Provider>
   </StrictMode>,
 );
