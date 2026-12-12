@@ -2,9 +2,6 @@
 
 AppChat là ứng dụng nhắn tin thời gian thực cho các cuộc trò chuyện riêng và phòng nhóm. Đây chỉ là phần giao diện (frontend), kết nối đến máy chủ REST/WebSocket bên ngoài và dùng Cloudinary để lưu ảnh đại diện, tệp đính kèm.
 
-> Mã nguồn này không bao gồm máy chủ backend hay cơ sở dữ liệu. Ứng dụng cần kết nối đến một backend tương thích. Xem phần [Yêu cầu backend](#backend-requirements).
-
-> AppChat được xây dựng độc lập. LongChat chỉ là nguồn tham khảo về ý tưởng tính năng.
 
 ## Tính năng
 
@@ -138,6 +135,7 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 - `emoji-picker-react` để chọn emoji
 - `simple-customize-markdown-converter` để định dạng tin nhắn
 - `locale-time-diff` để hiển thị thời gian tương đối
+- `sonnet` để hiển thị thông báo
 - WebSocket cho tin nhắn thời gian thực
 - Cloudinary để tải ảnh đại diện và tệp đính kèm
 - ESLint để kiểm tra mã nguồn
@@ -173,7 +171,6 @@ Dịch vụ backend bên ngoài
 - **WebSocket:** nhận và gửi tin nhắn thời gian thực
 - **Cloudinary:** lưu ảnh và tệp đính kèm
 - **Tailwind CSS / CSS:** trình bày giao diện
-- **GitHub Actions + GitHub Pages:** triển khai ứng dụng giao diện
 
 ### Luồng hoạt động
 
