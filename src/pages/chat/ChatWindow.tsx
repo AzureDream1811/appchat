@@ -208,6 +208,11 @@ export default function ChatWindow({
       autoLoadPausedRef.current = false;
     } catch (error) {
       console.error("Không thể tải thêm tin nhắn cũ:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Không thể tải thêm tin nhắn cũ.",
+      );
       autoLoadPausedRef.current = true;
       scrollBeforeLoadRef.current = null;
     } finally {
