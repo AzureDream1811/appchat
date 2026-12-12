@@ -9,6 +9,7 @@ import MarkdownMessage from "./MarkdownMessage";
 import { formatChatTime } from "../../utils/chatMessage";
 import { downloadMediaAsset, getCloudinaryAsset, type MediaAsset } from "../../utils/mediaAsset";
 import { useUpload } from "../../hooks/useUpload";
+import { toast } from "sonner";
 
 interface ChatWindowProps {
   conversation: Conversation;
@@ -112,10 +113,6 @@ export default function ChatWindow({
   const [isToolbarOpen, setIsToolbarOpen] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [uploadFeedback, setUploadFeedback] = useState<{
-    message: string;
-    isError: boolean;
-  } | null>(null);
   const { progress, isUploading, startMultipleUpload } = useUpload();
 
   const { conversationImages, conversationVideos, conversationFiles } = useMemo(() => {
@@ -259,9 +256,11 @@ export default function ChatWindow({
     try {
       await navigator.clipboard.writeText(inviteLink);
       setIsCopiedLink(true);
+      toast.success("Đã sao chép link mời.");
       window.setTimeout(() => setIsCopiedLink(false), 2000);
     } catch (error) {
       console.error("Không thể sao chép link mời:", error);
+      toast.error("Không thể sao chép link mời.");
     }
   }
   
@@ -272,7 +271,7 @@ export default function ChatWindow({
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Không thể gửi tin nhắn.";
-      setUploadFeedback({ message, isError: true });
+      toast.error(message);
       return false;
     }
   }
@@ -280,7 +279,6 @@ export default function ChatWindow({
   function handleSend() {
     const content = inputText.trim();
     if (!content) return;
-    setUploadFeedback(null);
     void sendContent(content);
     setInputText("");
     setIsEmojiOpen(false);
@@ -296,10 +294,9 @@ export default function ChatWindow({
     event.currentTarget.value = "";
     if (files.length === 0) return;
 
-    setUploadFeedback(null);
     const result = await startMultipleUpload("chat-attachments", files);
     if (!result.result) {
-      setUploadFeedback({ message: result.message, isError: true });
+      toast.error(result.message);
       return;
     }
 
@@ -307,10 +304,11 @@ export default function ChatWindow({
       if (!(await sendContent(url))) return;
     }
 
-    setUploadFeedback({
-      message: result.message,
-      isError: result.urls.length < files.length,
-    });
+    if (result.urls.length < files.length) {
+      toast.warning(result.message);
+    } else {
+      toast.success(result.message);
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -771,17 +769,6 @@ export default function ChatWindow({
             Đang tải file lên... {progress}%
           </p>
         )}
-        {uploadFeedback && (
-          <p
-            className={`mb-2 px-1 text-sm ${
-              uploadFeedback.isError ? "text-rose-600" : "text-emerald-600"
-            }`}
-            role={uploadFeedback.isError ? "alert" : "status"}
-          >
-            {uploadFeedback.message}
-          </p>
-        )}
-
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}

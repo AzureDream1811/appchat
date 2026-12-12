@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckSquare } from "lucide-react";
+import { toast } from "sonner";
 import Header from "../common/Header";
 import SideBar from "./SideBar";
 import ChatWindow from "./ChatWindow";
@@ -56,9 +57,10 @@ export default function ChatInterface() {
     if (!user) return;
     void dispatch(loadConversations(user))
       .unwrap()
-      .catch((error: unknown) =>
-        console.error("Không thể tải danh sách conversation:", error),
-      );
+      .catch((error: unknown) => {
+        console.error("Không thể tải danh sách conversation:", error);
+        toast.error(getErrorMessage(error, "Không thể tải danh sách trò chuyện."));
+      });
   }, [dispatch, user]);
 
   async function handleSelectConversation(conversationId: string) {
@@ -70,13 +72,14 @@ export default function ChatInterface() {
       await dispatch(selectConversation(conversation)).unwrap();
     } catch (error) {
       console.error("Không thể tải lịch sử cuộc trò chuyện:", error);
+      toast.error(getErrorMessage(error, "Không thể tải lịch sử trò chuyện."));
     }
   }
 
   function handleStartDirectChat(username: string) {
     const trimmed = username.trim();
     if (trimmed.toLocaleLowerCase() === user?.toLocaleLowerCase()) {
-      alert("Bạn không thể tự nhắn tin cho chính mình.");
+      toast.error("Bạn không thể tự nhắn tin cho chính mình.");
       return;
     }
 
@@ -91,7 +94,9 @@ export default function ChatInterface() {
       .unwrap()
       .catch((error: unknown) => {
         console.error("Không thể mở cuộc trò chuyện:", error);
-        alert(getErrorMessage(error, "Không thể mở cuộc trò chuyện. Vui lòng thử lại."));
+        toast.error(
+          getErrorMessage(error, "Không thể mở cuộc trò chuyện. Vui lòng thử lại."),
+        );
       });
   }
 
@@ -107,9 +112,10 @@ export default function ChatInterface() {
       await dispatch(
         enterRoom({ roomName: groupName, operation: "create" }),
       ).unwrap();
+      toast.success(`Đã tạo nhóm "${groupName}".`);
       setIsCreateGroupOpen(false);
     } catch (error: unknown) {
-      alert(
+      toast.error(
         getErrorMessage(
           error,
           "Tạo nhóm thất bại! Tên nhóm có thể đã tồn tại trên hệ thống.",
@@ -123,10 +129,11 @@ export default function ChatInterface() {
       await dispatch(
         enterRoom({ roomName: groupName, operation: "join" }),
       ).unwrap();
+      toast.success(`Đã tham gia nhóm "${groupName}".`);
       setIsCreateGroupOpen(false);
       return true;
     } catch (error: unknown) {
-      alert(
+      toast.error(
         getErrorMessage(
           error,
           "Tham gia phòng thất bại! Phòng có thể không tồn tại.",
@@ -147,9 +154,10 @@ export default function ChatInterface() {
         return;
       }
       await dispatch(leaveRoom(selectedConversation)).unwrap();
+      toast.success(`Đã rời nhóm "${selectedConversation.name}".`);
       setIsRoomInfoOpen(false);
     } catch (error) {
-      alert(getErrorMessage(error, "Không thể rời phòng."));
+      toast.error(getErrorMessage(error, "Không thể rời phòng."));
     }
   }
 
@@ -160,10 +168,12 @@ export default function ChatInterface() {
       .request<string>("LOGOUT")
       .then(() => {
         dispatch(clearSession());
+        toast.success("Đã đăng xuất.");
         navigate("/login");
       })
       .catch((error: unknown) => {
         console.error(error);
+        toast.error("Không thể đồng bộ đăng xuất với máy chủ.");
         dispatch(clearSession());
         navigate("/login");
       });
