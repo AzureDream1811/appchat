@@ -1,9 +1,11 @@
 import { useMemo, useState, useRef, useEffect, useLayoutEffect } from "react";
-import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff } from "lucide-react";
+import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff, Type } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
 import EmojiPickerPopover from "./EmojiPickerPopover";
+import ChatToolBar from "./ChatToolBar";
 import ImageLightboxModal from "./ImageLightboxModal";
+import MarkdownMessage from "./MarkdownMessage";
 import { formatChatTime } from "../../utils/chatMessage";
 import { downloadMediaAsset, getCloudinaryAsset, type MediaAsset } from "../../utils/mediaAsset";
 import { useUpload } from "../../hooks/useUpload";
@@ -36,7 +38,7 @@ function MessageContent({
   onOpenImage?: (url: string) => void;
 }) {
   const asset = getCloudinaryAsset(content);
-  if (!asset) return content;
+  if (!asset) return <MarkdownMessage content={content} isMe={isMe} />;
 
   if (asset.type === "image") {
     return (
@@ -107,6 +109,7 @@ export default function ChatWindow({
 }: ChatWindowProps) {
   const [inputText, setInputText] = useState("");
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const [isToolbarOpen, setIsToolbarOpen] = useState(false);
   const [isCopiedLink, setIsCopiedLink] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{
@@ -139,7 +142,7 @@ export default function ChatWindow({
     const index = conversationImages.findIndex((item) => item.url === url);
     if (index !== -1) setLightboxIndex(index);
   }
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -281,6 +284,9 @@ export default function ChatWindow({
     void sendContent(content);
     setInputText("");
     setIsEmojiOpen(false);
+    if (inputRef.current) {
+      inputRef.current.style.height = "auto";
+    }
   }
 
   async function handleFilesSelected(
@@ -307,7 +313,7 @@ export default function ChatWindow({
     });
   }
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -737,7 +743,28 @@ export default function ChatWindow({
           >
             <Paperclip className="w-5 h-5" />
           </button>
+          <button
+            type="button"
+            onClick={() => setIsToolbarOpen((prev) => !prev)}
+            className={`p-1.5 rounded-md transition-colors ${
+              isToolbarOpen
+                ? "text-[#0068ff] bg-blue-50"
+                : "text-slate-500 hover:text-blue-600 hover:bg-slate-100"
+            }`}
+            title="Định dạng văn bản (Markdown)"
+            aria-label="Bật thanh định dạng văn bản"
+          >
+            <Type className="w-5 h-5" />
+          </button>
         </div>
+
+        {isToolbarOpen && (
+          <ChatToolBar
+            inputRef={inputRef}
+            value={inputText}
+            onChange={setInputText}
+          />
+        )}
 
         {isUploading && (
           <p className="mb-2 px-1 text-sm text-slate-500" role="status">
@@ -755,15 +782,19 @@ export default function ChatWindow({
           </p>
         )}
 
-        <div className="flex items-center gap-2">
-          <input
+        <div className="flex items-end gap-2">
+          <textarea
             ref={inputRef}
-            type="text"
+            rows={1}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={(e) => {
+              setInputText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
+            }}
             onKeyDown={handleKeyDown}
             placeholder={`Nhập tin nhắn tới ${conversation.name}... (Nhấn Enter để gửi)`}
-            className="flex-1 bg-slate-100 text-slate-800 placeholder-slate-400 text-base px-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
+            className="flex-1 max-h-32 overflow-y-auto resize-none bg-slate-100 text-slate-800 placeholder-slate-400 text-base px-4 py-2.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
           />
 
           <button
