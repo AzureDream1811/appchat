@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { socket } from "../../services/socket";
+import { toast } from "sonner";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -8,13 +9,11 @@ export default function Register() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
-    setServerError(null);
 
     if (!/^[A-Za-z0-9_]+$/.test(username)) {
       setFormError("Tên người dùng chỉ gồm chữ cái, số và dấu gạch dưới.");
@@ -33,9 +32,12 @@ export default function Register() {
 
     setIsSubmitting(true);
     void socket.request<string>("REGISTER", { user: username, pass: password })
-      .then(() => navigate("/login"))
+      .then(() => {
+        toast.success("Đăng ký thành công.");
+        navigate("/login");
+      })
       .catch((reason: unknown) => {
-        setServerError(
+        toast.error(
           reason instanceof Error
             ? reason.message === "User already exists!"
               ? "Tên người dùng này đã đăng ký."
@@ -45,10 +47,6 @@ export default function Register() {
       })
       .finally(() => setIsSubmitting(false));
   }
-
-  const displayError =
-    formError ??
-    serverError;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
@@ -101,9 +99,9 @@ export default function Register() {
           />
         </label>
 
-        {displayError && (
+        {formError && (
           <p role="alert" className="text-sm text-red-600">
-            {displayError}
+            {formError}
           </p>
         )}
 

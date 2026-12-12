@@ -4,23 +4,23 @@ import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { setSession } from "../../store/slices/authSlice";
 import { socket } from "../../services/socket";
 import type { LoginResponse } from "../../types/auth";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setIsSubmitting(true);
 
     void socket.request<LoginResponse>("LOGIN", { user: username, pass: password })
       .then((result) => {
+        toast.success("Đăng nhập thành công.");
         dispatch(setSession({ user: username, reLoginCode: result.RE_LOGIN_CODE }));
         const fromLocation = (
           location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null
@@ -31,7 +31,9 @@ export default function LoginPage() {
         navigate(redirectTarget, { replace: true });
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : "Đăng nhập thất bại.");
+        toast.error(
+          reason instanceof Error ? reason.message : "Đăng nhập thất bại.",
+        );
       })
       .finally(() => setIsSubmitting(false));
   }
@@ -73,12 +75,6 @@ export default function LoginPage() {
             required
           />
         </label>
-
-        {error && (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
-        )}
 
         <button
           type="submit"

@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+
 export type MediaAssetType = "image" | "video" | "raw";
 
 export interface MediaAsset {
@@ -45,7 +47,15 @@ export async function downloadMediaAsset(
 ): Promise<void> {
   try {
     const response = await fetch(url);
-    if (!response.ok) throw new Error("Download failed");
+    if (!response.ok) {
+      let message = `Cloudinary từ chối tải file (HTTP ${response.status}).`;
+      const body = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      message = body?.error?.message ?? message;
+      toast.error(`Không thể tải "${fileName}": ${message}`);
+      return;
+    }
 
     const blob = await response.blob();
     const objectUrl = URL.createObjectURL(blob);
@@ -55,8 +65,17 @@ export async function downloadMediaAsset(
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(objectUrl);
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    toast.success(`Đang tải "${fileName}".`);
+  } catch (error) {
+    const newWindow = window.open(url, "_blank", "noopener,noreferrer");
+    if (newWindow) {
+      toast.warning(`Không tải trực tiếp được "${fileName}"; đã mở link mới.`);
+      return;
+    }
+
+    const message =
+      error instanceof Error ? error.message : "Lỗi tải file không xác định.";
+    toast.error(`Không thể tải "${fileName}": ${message}`);
   }
 }

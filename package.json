@@ -27,6 +27,7 @@
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.9.6",
     "simple-customize-markdown-converter": "^1.3.2",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.17"
   },
