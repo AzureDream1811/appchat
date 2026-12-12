@@ -1,4 +1,11 @@
-import { useMemo, useState, useRef, useEffect, useLayoutEffect } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+} from "react";
 import { Phone, Video, Info, Smile, Image, Paperclip, Send, X, Crown, Copy, Check, Link2, FileText, Download, ImageOff, Type } from "lucide-react";
 import type { Conversation, Message } from "../../types/chat";
 import type { RoomMember } from "../../types/chat";
@@ -176,7 +183,7 @@ export default function ChatWindow({
     container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [conversation.id, messages]);
 
-  async function handleLoadMore(isAutomatic = false) {
+  const handleLoadMore = useCallback(async (isAutomatic = false) => {
     const container = messagesContainerRef.current;
     if (
       !container ||
@@ -220,7 +227,7 @@ export default function ChatWindow({
         }
       });
     }
-  }
+  }, [conversation.id, hasMore, isLoadingMore, onLoadMore]);
 
   useEffect(() => {
     if (
