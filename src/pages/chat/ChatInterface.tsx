@@ -11,9 +11,10 @@ import ContactsView from "./ContactsView";
 import UserProfileModal from "./UserProfileModal";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
-import { clearSession } from "../../store/slices/authSlice";
+import { clearSession, updateProfile } from "../../store/slices/authSlice";
 import { conversationUpserted } from "../../store/slices/chatSlice";
 import { socket } from "../../services/socket";
+import { getDefaultProfile } from "../../utils/profileStorage";
 import {
   enterRoom,
   leaveRoom,
@@ -33,6 +34,7 @@ export default function ChatInterface() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
+  const profile = useAppSelector((state) => state.auth.profile);
   const {
     conversations,
     selectedId,
@@ -280,8 +282,10 @@ export default function ChatInterface() {
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         username={user ?? "Người dùng"}
+        profile={profile ?? getDefaultProfile(user ?? "Người dùng")}
         directCount={directCount}
         groupCount={groupCount}
+        onSaveProfile={(nextProfile) => dispatch(updateProfile(nextProfile))}
         onLogout={handleLogout}
       />
 
