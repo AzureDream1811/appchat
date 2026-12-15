@@ -23,9 +23,12 @@ export default function SidebarNav({
   const navigate = useNavigate();
 
   const user = useAppSelector((state) => state.auth.user);
+  const profile = useAppSelector((state) => state.auth.profile);
   const username = user ?? "User";
+  const displayName = profile?.displayName || username;
+  const avatarUrl = profile?.avatarUrl;
 
-  const firstLetter = username.charAt(0).toUpperCase();
+  const firstLetter = displayName.charAt(0).toUpperCase();
 
   function handleLogout() {
     if (onLogout) {
@@ -54,11 +57,19 @@ export default function SidebarNav({
           type="button"
           onClick={onOpenProfile}
           className="relative group cursor-pointer"
-          title={`Tài khoản: ${username} (Nhấn để xem hồ sơ)`}
+          title={`Tài khoản: ${displayName} (Nhấn để xem hồ sơ)`}
         >
-          <div className="w-11 h-11 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center font-bold text-lg hover:scale-105 transition-transform shadow-md">
-            {firstLetter}
-          </div>
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={displayName}
+              className="w-11 h-11 rounded-full bg-white/20 border-2 border-white/40 object-cover hover:scale-105 transition-transform shadow-md"
+            />
+          ) : (
+            <div className="w-11 h-11 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center font-bold text-lg hover:scale-105 transition-transform shadow-md">
+              {firstLetter}
+            </div>
+          )}
           <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-[#0068ff] rounded-full"></span>
         </button>
 
