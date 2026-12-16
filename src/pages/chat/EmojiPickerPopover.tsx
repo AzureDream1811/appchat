@@ -5,6 +5,7 @@ import EmojiPicker, {
   type EmojiClickData,
 } from "emoji-picker-react";
 import { X } from "lucide-react";
+import { useAppSelector } from "../../hooks/useAppSelector";
 
 interface EmojiPickerPopoverProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export default function EmojiPickerPopover({
   onSelectEmoji,
 }: EmojiPickerPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const themeMode = useAppSelector((state) => state.theme.mode);
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -56,16 +58,16 @@ export default function EmojiPickerPopover({
   return (
     <div
       ref={popoverRef}
-      className="absolute bottom-14 left-2 z-50 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      className="absolute bottom-14 left-2 z-50 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
     >
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-2">
-        <span className="text-xs font-semibold text-slate-600">
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
           Biểu tượng cảm xúc
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 transition-colors"
+          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
           title="Đóng"
         >
           <X className="h-4 w-4" />
@@ -73,7 +75,7 @@ export default function EmojiPickerPopover({
       </div>
 
       <EmojiPicker
-        theme={Theme.LIGHT}
+        theme={themeMode === "dark" ? Theme.DARK : Theme.LIGHT}
         width={350}
         height={400}
         searchPlaceholder="Tìm kiếm biểu tượng..."
