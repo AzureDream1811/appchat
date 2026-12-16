@@ -204,7 +204,7 @@ export default function ChatInterface() {
     currentRoomOwner.toLowerCase() !== user.toLowerCase();
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-white select-none">
+    <div className="flex h-screen w-full overflow-hidden bg-white dark:bg-slate-950 select-none">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -220,14 +220,14 @@ export default function ChatInterface() {
           onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         />
       ) : activeTab === "todos" ? (
-        <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 p-6 text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100/70 text-[#0068ff]">
+        <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-6 text-center transition-colors">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100/70 dark:bg-blue-500/15 text-[#0068ff] dark:text-blue-400">
             <CheckSquare className="h-8 w-8" />
           </div>
-          <h3 className="text-lg font-bold text-slate-800">
+          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
             Quản lý Công việc
           </h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">
+          <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
             Tính năng giao việc và nhắc hẹn trong nhóm đang được phát triển.
           </p>
           <button

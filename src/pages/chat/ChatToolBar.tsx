@@ -82,7 +82,7 @@ export default function ChatToolBar({
   }
 
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5">
+    <div className="mb-2 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5">
       {MARKDOWN_TOOLS.map((tool) => {
         const Icon = tool.icon;
         return (
@@ -91,7 +91,7 @@ export default function ChatToolBar({
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => handleToolClick(tool)}
-            className="rounded-md p-1.5 text-slate-600 transition-colors hover:bg-white hover:text-[#0068ff] hover:shadow-2xs"
+            className="rounded-md p-1.5 text-slate-600 dark:text-slate-300 transition-colors hover:bg-white dark:hover:bg-slate-700 hover:text-[#0068ff] dark:hover:text-blue-400 hover:shadow-2xs"
             title={tool.name}
           >
             <Icon className="h-4 w-4" />
