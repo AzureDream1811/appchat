@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
-import { MessageSquare, Users, CheckSquare, Settings, LogOut } from "lucide-react";
+import { MessageSquare, Users, CheckSquare, Settings, LogOut, Sun, Moon } from "lucide-react";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { clearSession } from "../../store/slices/authSlice";
+import { toggleTheme } from "../../store/slices/themeSlice";
 import { socket } from "../../services/socket";
 
 interface SidebarNavProps {
@@ -24,6 +25,7 @@ export default function SidebarNav({
 
   const user = useAppSelector((state) => state.auth.user);
   const profile = useAppSelector((state) => state.auth.profile);
+  const themeMode = useAppSelector((state) => state.theme.mode);
   const username = user ?? "User";
   const displayName = profile?.displayName || username;
   const avatarUrl = profile?.avatarUrl;
@@ -50,7 +52,7 @@ export default function SidebarNav({
   }
 
   return (
-    <aside className="w-16 h-full bg-[#0068ff] flex flex-col items-center justify-between py-4 text-white shrink-0 select-none">
+    <aside className="w-16 h-full bg-[#0068ff] dark:bg-slate-950 dark:border-r dark:border-slate-800 flex flex-col items-center justify-between py-4 text-white shrink-0 select-none transition-colors">
       
       <div className="flex flex-col items-center gap-6">
         <button
@@ -116,6 +118,19 @@ export default function SidebarNav({
       </div>
 
       <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => dispatch(toggleTheme())}
+          className="w-11 h-11 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+          title={themeMode === "dark" ? "Chuyển sang chế độ Sáng" : "Chuyển sang chế độ Tối"}
+        >
+          {themeMode === "dark" ? (
+            <Sun className="w-5 h-5 text-amber-300" />
+          ) : (
+            <Moon className="w-5 h-5" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onOpenProfile}
