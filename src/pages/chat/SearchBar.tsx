@@ -19,7 +19,7 @@ export default function SearchBar({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg bg-slate-100 py-1.5 pl-9 pr-3 text-base text-slate-800 transition-all placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+        className="w-full rounded-lg bg-slate-100 dark:bg-slate-800 py-1.5 pl-9 pr-3 text-base text-slate-800 dark:text-slate-100 transition-all placeholder-slate-400 focus:bg-white dark:focus:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
       />
     </div>
   );

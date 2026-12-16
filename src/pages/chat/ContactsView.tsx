@@ -114,20 +114,20 @@ export default function ContactsView({
 
   return (
     <div className="flex flex-1 h-full overflow-hidden">
-      <aside className="w-80 md:w-88 h-full bg-white border-r border-slate-200 flex flex-col shrink-0">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-800">Danh bạ</h2>
+      <aside className="w-80 md:w-88 h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 transition-colors">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Danh bạ</h2>
           <button
             type="button"
             onClick={onOpenCreateGroup}
-            className="p-2 text-slate-600 hover:text-[#0068ff] hover:bg-slate-100 rounded-lg transition-colors"
+            className="p-2 text-slate-600 dark:text-slate-300 hover:text-[#0068ff] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             title="Tạo hoặc tham gia nhóm"
           >
             <Users className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3 border-b border-slate-100">
+        <div className="p-3 border-b border-slate-100 dark:border-slate-800">
           <form onSubmit={(e) => void handleFindFriend(e)} className="flex gap-2">
             <div className="relative flex-1 min-w-0">
               <UserPlus className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -136,7 +136,7 @@ export default function ContactsView({
                 value={lookupUsername}
                 onChange={(e) => setLookupUsername(e.target.value)}
                 placeholder="Tìm bạn theo username..."
-                className="w-full bg-slate-100 text-slate-800 placeholder-slate-400 text-sm pl-9 pr-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
+                className="w-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 text-sm pl-9 pr-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white dark:focus:bg-slate-700 transition-all"
               />
             </div>
             <button
@@ -209,15 +209,15 @@ export default function ContactsView({
         </nav>
       </aside>
 
-      <section className="flex-1 min-w-0 h-full bg-[#eef0f3] flex flex-col overflow-hidden">
-        <div className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
+      <section className="flex-1 min-w-0 h-full bg-[#eef0f3] dark:bg-slate-950 flex flex-col overflow-hidden transition-colors">
+        <div className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             {contactTab === "friends" ? (
               <UserCheck className="w-5 h-5 text-[#0068ff]" />
             ) : (
               <Users className="w-5 h-5 text-[#0068ff]" />
             )}
-            <h3 className="font-bold text-slate-800 text-base">
+            <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">
               {contactTab === "friends"
                 ? `Danh sách bạn bè (${filteredItems.length})`
                 : `Danh sách nhóm (${filteredItems.length})`}

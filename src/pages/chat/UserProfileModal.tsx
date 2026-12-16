@@ -7,13 +7,18 @@ import {
   LoaderCircle,
   LogOut,
   MessageSquare,
+  Moon,
   Pencil,
   RotateCcw,
+  Sun,
   Users,
   Wifi,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { setTheme } from "../../store/slices/themeSlice";
 import { useUpload } from "../../hooks/useUpload";
 import {
   BANNER_GRADIENTS,
@@ -57,6 +62,8 @@ function UserProfileModalContent({
   const [uploadTarget, setUploadTarget] = useState<"avatar" | "banner" | null>(
     null,
   );
+  const dispatch = useAppDispatch();
+  const themeMode = useAppSelector((state) => state.theme.mode);
   const { startUpload, isUploading, progress } = useUpload();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
@@ -136,7 +143,7 @@ function UserProfileModalContent({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <input
@@ -154,26 +161,26 @@ function UserProfileModalContent({
           onChange={(event) => void handleImageUpload(event, "banner")}
         />
 
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-3.5">
           <div className="flex items-center gap-2">
             {isEditing && (
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
                 title="Quay lại"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
             )}
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
               {isEditing ? "Cập nhật thông tin cá nhân" : "Thông tin tài khoản"}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
             title="Đóng"
           >
             <X className="h-5 w-5" />
@@ -231,7 +238,7 @@ function UserProfileModalContent({
 
             <div className="mt-5 flex min-h-15 min-w-0 flex-1 flex-col justify-center">
               <div className="flex items-center gap-1.5">
-                <h4 className="truncate text-lg font-bold text-slate-900">
+                <h4 className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">
                   {activeProfile.displayName}
                 </h4>
                 {!isEditing && (
@@ -375,50 +382,79 @@ function UserProfileModalContent({
             </form>
           ) : (
             <>
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="mb-3 text-sm font-bold text-slate-800">
+              <div className="mt-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+                <p className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-100">
                   Thông tin cá nhân
                 </p>
 
                 {profile.bio && (
-                  <p className="mb-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-700">
+                  <p className="mb-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-700 dark:text-slate-200">
                     {profile.bio}
                   </p>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                  <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3.5">
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                       <MessageSquare className="h-4 w-4 text-[#0068ff]" />
                       <span>Trò chuyện 1-1</span>
                     </div>
-                    <p className="mt-1.5 text-xl font-bold text-slate-800">
+                    <p className="mt-1.5 text-xl font-bold text-slate-800 dark:text-slate-100">
                       {directCount}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                  <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3.5">
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                       <Users className="h-4 w-4 text-[#0068ff]" />
                       <span>Nhóm tham gia</span>
                     </div>
-                    <p className="mt-1.5 text-xl font-bold text-slate-800">
+                    <p className="mt-1.5 text-xl font-bold text-slate-800 dark:text-slate-100">
                       {groupCount}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-sm">
+                <div className="mt-3 space-y-2 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60 p-3.5 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Tên đăng nhập</span>
-                    <span className="font-semibold text-slate-800">{username}</span>
+                    <span className="text-slate-500 dark:text-slate-400">Tên đăng nhập</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">{username}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Kết nối thời gian thực</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-emerald-600">
+                    <span className="text-slate-500 dark:text-slate-400">Kết nối thời gian thực</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
                       <Wifi className="h-3.5 w-3.5" />
                       WebSocket
                     </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-slate-500 dark:text-slate-400">Giao diện hiển thị</span>
+                    <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => dispatch(setTheme("light"))}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          themeMode === "light"
+                            ? "bg-[#0068ff] text-white"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Sun className="h-3.5 w-3.5" />
+                        Sáng
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => dispatch(setTheme("dark"))}
+                        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          themeMode === "dark"
+                            ? "bg-[#0068ff] text-white"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Moon className="h-3.5 w-3.5" />
+                        Tối
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

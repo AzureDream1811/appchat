@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAppDispatch } from "./hooks/useAppDispatch";
+import { useAppSelector } from "./hooks/useAppSelector";
 import { socket } from "./services/socket";
 import { clearSession, setSession } from "./store/slices/authSlice";
+import { applyThemeToDocument } from "./utils/themeStorage";
 
 export default function App() {
   const dispatch = useAppDispatch();
+  const themeMode = useAppSelector((state) => state.theme.mode);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const bootstrapStarted = useRef(false);
+
+  useEffect(() => {
+    applyThemeToDocument(themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     socket.setSessionCallbacks({
@@ -54,8 +61,8 @@ export default function App() {
 
   if (isRestoringSession) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-slate-500">Đang khôi phục phiên đăng nhập...</p>
+      <main className="flex min-h-screen items-center justify-center bg-white dark:bg-slate-950">
+        <p className="text-slate-500 dark:text-slate-400">Đang khôi phục phiên đăng nhập...</p>
       </main>
     );
   }
