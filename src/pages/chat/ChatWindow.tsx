@@ -356,14 +356,16 @@ export default function ChatWindow({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className="p-2 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors"
+            onClick={() => toast.info("Tính năng gọi thoại đang phát triển.")}
+            className="p-2 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             title="Cuộc gọi thoại"
           >
             <Phone className="w-5 h-5" />
           </button>
           <button
             type="button"
-            className="p-2 text-slate-600 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors"
+            onClick={() => toast.info("Tính năng gọi video đang phát triển.")}
+            className="p-2 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             title="Cuộc gọi video"
           >
             <Video className="w-5 h-5" />
