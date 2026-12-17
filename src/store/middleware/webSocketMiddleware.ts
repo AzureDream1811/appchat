@@ -1,4 +1,5 @@
 import type { Middleware } from "@reduxjs/toolkit";
+import { toast } from "sonner";
 import type { ReceivedChatMessage } from "../../types/chat";
 import { socket } from "../../services/socket";
 import { clearSession } from "../slices/authSlice";
@@ -34,6 +35,7 @@ export const webSocketMiddleware: Middleware = (store) => {
     if (response.event !== "SEND_CHAT") return;
     if (response.status === "error") {
       console.error("SEND_CHAT error:", response.mes);
+      toast.error(response.mes || "Không thể gửi tin nhắn.");
       return;
     }
     if (!isReceivedChatMessage(response.data)) {

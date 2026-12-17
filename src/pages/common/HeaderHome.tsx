@@ -5,6 +5,7 @@ import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { clearSession } from "../../store/slices/authSlice";
 import { socket } from "../../services/socket";
+import { toast } from "sonner";
 
 export default function NavBar() {
     const [isScrolled, setIsScrolled] = useState(false);
@@ -34,6 +35,7 @@ export default function NavBar() {
             await socket.request("LOGOUT");
         } catch (error) {
             console.error("Đăng xuất khỏi máy chủ thất bại:", error);
+            toast.error("Không thể đồng bộ đăng xuất với máy chủ.");
         } finally {
             dispatch(clearSession());
             navigate("/");

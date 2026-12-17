@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { Users } from "lucide-react";
+import { toast } from "sonner";
 import type { Conversation } from "../../types/chat";
 import { checkUserExist } from "../../services/userService";
 import { formatChatTime } from "../../utils/chatMessage";
@@ -27,8 +28,6 @@ export default function ConversationList({
   const [roomName, setRoomName] = useState("");
   const [joiningRoom, setJoiningRoom] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
@@ -43,25 +42,22 @@ export default function ConversationList({
     const value = username.trim();
 
     if (!value) {
-      setError("Vui lòng nhập tên người dùng.");
-      setResult(null);
+      toast.error("Vui lòng nhập tên người dùng.");
       return;
     }
 
     setLoading(true);
-    setError(null);
-    setResult(null);
 
     try {
       const user = await checkUserExist(value);
       if (!user) {
-        setResult(`Người dùng "${value}" không tồn tại.`);
+        toast.error(`Người dùng "${value}" không tồn tại.`);
       } else {
-        setResult(`Người dùng "${value}" tồn tại. Bạn có thể bắt đầu trò chuyện.`);
+        toast.success(`Đã tìm thấy người dùng "${value}".`);
         onStartDirectChat?.(value);
       }
     } catch {
-      setError("Có lỗi xảy ra khi kiểm tra tên người dùng.");
+      toast.error("Có lỗi xảy ra khi kiểm tra tên người dùng.");
     } finally {
       setLoading(false);
     }
@@ -72,22 +68,18 @@ export default function ConversationList({
     const value = roomName.trim();
 
     if (!value) {
-      setError("Vui lòng nhập tên phòng.");
-      setResult(null);
+      toast.error("Vui lòng nhập tên phòng.");
       return;
     }
 
     setJoiningRoom(true);
-    setError(null);
-    setResult(null);
 
     try {
       const joined = await onJoinRoom?.(value);
       if (!joined) return;
-      setResult(`Đã tham gia phòng "${value}".`);
       setRoomName("");
     } catch {
-      setError("Không thể tham gia phòng.");
+      toast.error("Không thể tham gia phòng.");
     } finally {
       setJoiningRoom(false);
     }
@@ -146,17 +138,6 @@ export default function ConversationList({
             </p>
           )}
 
-          {error && (
-            <p className="text-sm text-red-500 mt-2">
-              {error}
-            </p>
-          )}
-
-          {result && (
-            <p className="text-sm text-blue-600 mt-2">
-              {result}
-            </p>
-          )}
       </div>
 
       {/* Find & Join room */}

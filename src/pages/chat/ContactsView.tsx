@@ -7,6 +7,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { Conversation } from "../../types/chat";
 import { checkUserExist } from "../../services/userService";
 import { formatChatTime } from "../../utils/chatMessage";
@@ -33,10 +34,6 @@ export default function ContactsView({
 
   const [lookupUsername, setLookupUsername] = useState("");
   const [checkingUser, setCheckingUser] = useState(false);
-  const [lookupFeedback, setLookupFeedback] = useState<{
-    text: string;
-    isError: boolean;
-  } | null>(null);
 
   const directContacts = useMemo(
     () => conversations.filter((item) => item.type === "direct"),
@@ -81,32 +78,23 @@ export default function ContactsView({
     event.preventDefault();
     const trimmed = lookupUsername.trim();
     if (!trimmed) {
-      setLookupFeedback({
-        text: "Vui lòng nhập tên người dùng.",
-        isError: true,
-      });
+      toast.error("Vui lòng nhập tên người dùng.");
       return;
     }
 
     setCheckingUser(true);
-    setLookupFeedback(null);
     try {
       const exists = await checkUserExist(trimmed);
       if (!exists) {
-        setLookupFeedback({
-          text: `Không tìm thấy người dùng "${trimmed}".`,
-          isError: true,
-        });
+        toast.error(`Không tìm thấy người dùng "${trimmed}".`);
         return;
       }
 
       setLookupUsername("");
+      toast.success(`Đã tìm thấy người dùng "${trimmed}".`);
       onStartDirectChat(trimmed);
     } catch {
-      setLookupFeedback({
-        text: "Không thể kiểm tra người dùng. Vui lòng thử lại.",
-        isError: true,
-      });
+      toast.error("Không thể kiểm tra người dùng. Vui lòng thử lại.");
     } finally {
       setCheckingUser(false);
     }
@@ -147,15 +135,6 @@ export default function ContactsView({
               {checkingUser ? "..." : "Nhắn"}
             </button>
           </form>
-          {lookupFeedback && (
-            <p
-              className={`mt-2 text-xs ${
-                lookupFeedback.isError ? "text-rose-600" : "text-emerald-600"
-              }`}
-            >
-              {lookupFeedback.text}
-            </p>
-          )}
         </div>
 
         <nav className="p-2 space-y-1">
