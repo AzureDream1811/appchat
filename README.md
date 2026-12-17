@@ -53,7 +53,7 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 | Nhóm chat | Tạo nhóm, tham gia nhóm bằng tên hoặc liên kết mời, xem thành viên và rời nhóm. |
 | Tệp đính kèm | Gửi nhiều ảnh, video hoặc loại tệp khác trong giới hạn dung lượng; xem ảnh/video và tải tệp xuống. |
 | Thông báo | Báo kết quả các thao tác như đăng nhập, gửi tệp và tạo/tham gia nhóm. |
-| Hồ sơ | Xem tên người dùng và số lượng cuộc trò chuyện/nhóm; đăng xuất từ cửa sổ hồ sơ. |
+| Hồ sơ | Xem và chỉnh sửa tên hiển thị, giới thiệu, ảnh đại diện và ảnh bìa; xem số lượng cuộc trò chuyện/nhóm và đăng xuất. |
 
 Đăng nhập và trò chuyện cần máy chủ bên ngoài; tệp được tải thẳng lên Cloudinary. Nếu các dịch vụ này chưa được cấu hình hoặc không hoạt động, những chức năng liên quan sẽ không dùng được.
 
@@ -61,7 +61,6 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 
 - Mục **Công việc** hiện chỉ thông báo rằng tính năng đang được phát triển.
 - Các nút gọi thoại và gọi video hiện chỉ hiển thị trên giao diện, chưa thực hiện cuộc gọi.
-- Trong cửa sổ hồ sơ hiện chưa có chức năng chỉnh sửa thông tin.
 
 ### Quy trình sử dụng chi tiết
 
@@ -135,7 +134,7 @@ Dưới đây là các chức năng hiện có và cách sử dụng.
 - `emoji-picker-react` để chọn emoji
 - `simple-customize-markdown-converter` để định dạng tin nhắn
 - `locale-time-diff` để hiển thị thời gian tương đối
-- `sonnet` để hiển thị thông báo
+- `sonner` để hiển thị thông báo
 - WebSocket cho tin nhắn thời gian thực
 - Cloudinary để tải ảnh đại diện và tệp đính kèm
 - ESLint để kiểm tra mã nguồn
@@ -415,32 +414,37 @@ Backend phải xác thực người dùng và kiểm tra quyền với từng y�
 
 ```text
 src/
-├── api/
+├── assets/
 ├── components/
-│   ├── auth/
-│   ├── chat/
-│   ├── rooms/
-│   ├── profile/
+│   ├── home/
 │   └── ui/
+├── constants/
+├── data/
 ├── hooks/
 ├── pages/
+│   ├── auth/
+│   ├── chat/
+│   ├── common/
+│   └── error/
 ├── routes/
 ├── services/
-├── state/
+├── store/
+│   ├── middleware/
+│   └── slices/
 ├── types/
 └── utils/
 ```
 
 ## Biến môi trường
 
-Tạo tệp `.env` ở thư mục gốc của dự án:
+Tạo tệp `.env` ở thư mục gốc của dự án để cấu hình Cloudinary:
 
 ```env
-VITE_API_URL=http://localhost:4000
-VITE_WEBSOCKET_URL=ws://localhost:4000
 VITE_CLOUDINARY_CLOUD_NAME=your_cloud_name
 VITE_CLOUDINARY_UPLOAD_PRESET=appchat_unsigned
 ```
+
+Hiện tại ứng dụng chỉ đọc hai biến Cloudinary này từ `.env`. Địa chỉ máy chủ WebSocket được cấu hình trực tiếp trong `src/services/socket.ts`; `VITE_API_URL` và `VITE_WEBSOCKET_URL` hiện chưa được sử dụng.
 
 Chỉ đặt các giá trị công khai trong tệp này. Không đưa API secret hoặc Cloudinary API secret vào biến môi trường của phần giao diện.
 
@@ -460,7 +464,7 @@ npm install
 npm run dev
 ```
 
-Đảm bảo backend đang chạy và có thể truy cập tại các địa chỉ đã cấu hình ở trên.
+Đảm bảo backend WebSocket đang chạy và có thể truy cập tại địa chỉ được cấu hình trong `src/services/socket.ts`.
 
 ### Các lệnh thường dùng
 
