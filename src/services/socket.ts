@@ -1,9 +1,11 @@
 import type { LoginResponse } from "../types/auth";
 import type { ChatEvent, WsRequest, WsResponse } from "../types/ws";
+import { toast } from "sonner";
 
 const SOCKET_URL = "wss://chat.longapp.io.vn/chat/chat";
 const REQUEST_TIMEOUT = 10_000;
 const RECONNECT_DELAY_MS = 1_500;
+const RECONNECT_TOAST_ID = "socket-reconnect";
 
 const PUBLIC_EVENTS = new Set<ChatEvent>([
   "LOGIN",
@@ -34,6 +36,7 @@ class SocketService {
   private isAuthenticated = false;
   private reloginPromise: Promise<boolean> | null = null;
   private reconnectTimer: number | null = null;
+  private reconnectNoticeActive = false;
   private manualDisconnect = false;
   private sessionCallbacks: SessionCallbacks = {};
 
@@ -198,11 +201,46 @@ class SocketService {
       Boolean(localStorage.getItem("reLoginCode"));
 
     if (!this.manualDisconnect && hasStoredSession && this.reconnectTimer === null) {
+      if (!this.reconnectNoticeActive) {
+        toast.warning("Mất kết nối đến máy chủ. Đang thử kết nối lại.", {
+          id: RECONNECT_TOAST_ID,
+        });
+        this.reconnectNoticeActive = true;
+      }
+
       this.reconnectTimer = window.setTimeout(() => {
         this.reconnectTimer = null;
         void this.connect()
-          .then(() => this.tryRelogin())
-          .catch(() => undefined);
+          .then(async () => {
+            const recovered = await this.tryRelogin();
+            if (!this.reconnectNoticeActive) return;
+
+            if (recovered) {
+              toast.success("Đã kết nối lại máy chủ.", {
+                id: RECONNECT_TOAST_ID,
+              });
+              this.reconnectNoticeActive = false;
+              return;
+            }
+
+            const hasStoredSession =
+              Boolean(localStorage.getItem("user")) &&
+              Boolean(localStorage.getItem("reLoginCode"));
+            toast.error(
+              hasStoredSession
+                ? "Không thể khôi phục kết nối. Vui lòng thử lại."
+                : "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+              { id: RECONNECT_TOAST_ID },
+            );
+            this.reconnectNoticeActive = false;
+          })
+          .catch(() => {
+            if (!this.reconnectNoticeActive) return;
+
+            toast.error("Chưa thể kết nối lại máy chủ. Đang tiếp tục thử lại.", {
+              id: RECONNECT_TOAST_ID,
+            });
+          });
       }, RECONNECT_DELAY_MS);
     }
   }
@@ -296,6 +334,10 @@ class SocketService {
   disconnect(): void {
     this.manualDisconnect = true;
     this.isAuthenticated = false;
+    if (this.reconnectNoticeActive) {
+      toast.dismiss(RECONNECT_TOAST_ID);
+      this.reconnectNoticeActive = false;
+    }
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
